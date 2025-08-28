@@ -309,8 +309,7 @@
                 <div class="col-lg-6">
                     <h2 class="display-5 fw-bold mb-4">📚 Acerca del Sistema</h2>
                     <p class="lead mb-4">
-                        Este sistema de gestión de eventos fue desarrollado como proyecto de graduación 
-                        para facilitar la administración de eventos escolares y el control de asistencias.
+                        Este sistema de gestión de eventos fue desarrollado pensando en la gestión de eventos escolares.
                     </p>
                     <div class="row">
                         <div class="col-6">

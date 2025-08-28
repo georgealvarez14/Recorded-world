@@ -23,7 +23,7 @@
     <!-- Contenido principal -->
     <div class="container mt-4">
         
-        <!-- Título -->
+        
         <div class="row mb-4">
             <div class="col-12">
                 <div class="card bg-danger text-white">
