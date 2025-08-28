@@ -58,6 +58,50 @@
         </div>
     </section>
 
+    <!-- Carrusel Bootstrap -->
+    <section class="py-5">
+        <div class="container">
+            <div id="carruselEventos" class="carousel slide mb-4 rounded shadow overflow-hidden" data-bs-ride="carousel" data-bs-interval="5000" data-bs-pause="hover">
+                <div class="carousel-indicators">
+                    <button type="button" aria-label="Diapositiva 1" data-bs-target="#carruselEventos" data-bs-slide-to="0" class="active"></button>
+                    <button type="button" aria-label="Diapositiva 2" data-bs-target="#carruselEventos" data-bs-slide-to="1"></button>
+                    <button type="button" aria-label="Diapositiva 3" data-bs-target="#carruselEventos" data-bs-slide-to="2"></button>
+                </div>
+                <div class="carousel-inner">
+                    <div class="carousel-item active">
+                        <img loading="lazy" src="https://images.unsplash.com/photo-1529070538774-1843cb3265df?auto=format&fit=crop&w=1600&q=80" class="d-block w-100" alt="Campus escolar con estudiantes">
+                        <div class="carousel-caption d-none d-md-block bg-caption rounded">
+                            <h5 class="mb-1">Bienvenido al Sistema de Eventos</h5>
+                            <p class="mb-0">Gestiona y organiza tus eventos escolares fácilmente.</p>
+                        </div>
+                    </div>
+                    <div class="carousel-item">
+                        <img loading="lazy" src="https://images.unsplash.com/photo-1584433144859-1fc3ab64a957?auto=format&fit=crop&w=1600&q=80" class="d-block w-100" alt="Escaneo de código QR en evento">
+                        <div class="carousel-caption d-none d-md-block bg-caption rounded">
+                            <h5 class="mb-1">Control de Asistencia</h5>
+                            <p class="mb-0">Registra la asistencia de estudiantes y docentes con QR.</p>
+                        </div>
+                    </div>
+                    <div class="carousel-item">
+                        <img loading="lazy" src="https://images.unsplash.com/photo-1556157382-97eda2d62296?auto=format&fit=crop&w=1600&q=80" class="d-block w-100" alt="Reportes y estadísticas de participación">
+                        <div class="carousel-caption d-none d-md-block bg-caption rounded">
+                            <h5 class="mb-1">Reportes y Estadísticas</h5>
+                            <p class="mb-0">Obtén reportes detallados y análisis de participación.</p>
+                        </div>
+                    </div>
+                </div>
+                <button class="carousel-control-prev" type="button" data-bs-target="#carruselEventos" data-bs-slide="prev" aria-label="Anterior">
+                    <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                    <span class="visually-hidden">Anterior</span>
+                </button>
+                <button class="carousel-control-next" type="button" data-bs-target="#carruselEventos" data-bs-slide="next" aria-label="Siguiente">
+                    <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                    <span class="visually-hidden">Siguiente</span>
+                </button>
+            </div>
+        </div>
+    </section>
+
     <!-- Estadísticas Rápidas -->
     <section class="py-4 bg-light">
         <div class="container">
@@ -287,7 +331,7 @@
                 <div class="col-lg-3 col-md-6">
                     <div class="text-center">
                         <div class="user-type-icon mb-3">
-                            <i class="fas fa-user-friends text-info" style="font-size:4rem;"></i>
+                            <i class="fas fa-user-friends text-info" style="font-size: 4rem;"></i>
                         </div>
                         <h5>Acudiente</h5>
                         <p class="text-muted">Seguimiento familiar</p>
@@ -403,6 +447,29 @@
         .stat-item:hover {
             transform: translateY(-5px);
         }
+        
+        /* Carousel improvements */
+        #carruselEventos .carousel-item {
+            height: 420px;
+        }
+        @media (max-width: 576px) {
+            #carruselEventos .carousel-item {
+                height: 260px;
+            }
+        }
+        #carruselEventos .carousel-item img {
+            height: 100%;
+            object-fit: cover;
+        }
+        #carruselEventos .bg-caption {
+            background: rgba(0, 0, 0, 0.45);
+            padding: 1rem 1.25rem;
+        }
+        #carruselEventos .carousel-indicators [data-bs-target] {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
     </style>
 </body>
-</html> 
+</html>
