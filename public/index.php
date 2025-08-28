@@ -183,7 +183,7 @@ switch ($accion) {
     
     // === SISTEMA QR ===
     case 'generar_qr':
-        if (!isset($_SESSION['usuario_id'])) {
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
             header('Location: index.php?accion=login');
             exit;
         }
@@ -196,6 +196,143 @@ switch ($accion) {
             exit;
         }
         include '../src/vistas/admin/ver_qr.php';
+        break;
+    
+    // Generar QR para persona específica
+    case 'generar_qr_persona':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        require_once '../src/controllers/QRController.php';
+        $qrController = new QRController($pdo);
+        
+        $persona_id = $_GET['id'] ?? 0;
+        $resultado = $qrController->generarQRPersona($persona_id);
+        
+        if ($resultado['success']) {
+            $_SESSION['mensaje_exito'] = $resultado['mensaje'];
+        } else {
+            $_SESSION['mensaje_error'] = $resultado['mensaje'];
+        }
+        
+        header('Location: index.php?accion=crud_personas');
+        exit;
+        break;
+    
+    // Generar QR para evento específico
+    case 'generar_qr_evento':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        require_once '../src/controllers/QRController.php';
+        $qrController = new QRController($pdo);
+        
+        $cod_evento = $_GET['id'] ?? '';
+        $resultado = $qrController->generarQREvento($cod_evento);
+        
+        if ($resultado['success']) {
+            $_SESSION['mensaje_exito'] = $resultado['mensaje'];
+        } else {
+            $_SESSION['mensaje_error'] = $resultado['mensaje'];
+        }
+        
+        header('Location: index.php?accion=crud_eventos');
+        exit;
+        break;
+    
+    // Generar QR masivo por grado
+    case 'generar_qr_masivo_grado':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        require_once '../src/controllers/QRController.php';
+        $qrController = new QRController($pdo);
+        
+        $cod_grado = $_POST['cod_grado'] ?? '';
+        $resultado = $qrController->generarQRMasivoGrado($cod_grado);
+        
+        if ($resultado['success']) {
+            $_SESSION['mensaje_exito'] = $resultado['mensaje'];
+        } else {
+            $_SESSION['mensaje_error'] = $resultado['mensaje'];
+        }
+        
+        header('Location: index.php?accion=generar_qr');
+        exit;
+        break;
+    
+    // Generar QR masivo por tipo de persona
+    case 'generar_qr_masivo_tipo':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        require_once '../src/controllers/QRController.php';
+        $qrController = new QRController($pdo);
+        
+        $tipo_persona = $_POST['tipo_persona'] ?? '';
+        $resultado = $qrController->generarQRMasivoTipo($tipo_persona);
+        
+        if ($resultado['success']) {
+            $_SESSION['mensaje_exito'] = $resultado['mensaje'];
+        } else {
+            $_SESSION['mensaje_error'] = $resultado['mensaje'];
+        }
+        
+        header('Location: index.php?accion=generar_qr');
+        exit;
+        break;
+    
+    // Generar QR para todos los eventos
+    case 'generar_qr_masivo_eventos':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        require_once '../src/controllers/QRController.php';
+        $qrController = new QRController($pdo);
+        
+        $resultado = $qrController->generarQRTodosEventos();
+        
+        if ($resultado['success']) {
+            $_SESSION['mensaje_exito'] = $resultado['mensaje'];
+        } else {
+            $_SESSION['mensaje_error'] = $resultado['mensaje'];
+        }
+        
+        header('Location: index.php?accion=generar_qr');
+        exit;
+        break;
+    
+    // Eliminar QR de persona
+    case 'eliminar_qr_persona':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        require_once '../src/controllers/QRController.php';
+        $qrController = new QRController($pdo);
+        
+        $persona_id = $_GET['id'] ?? 0;
+        $resultado = $qrController->eliminarQRPersona($persona_id);
+        
+        if ($resultado['success']) {
+            $_SESSION['mensaje_exito'] = $resultado['mensaje'];
+        } else {
+            $_SESSION['mensaje_error'] = $resultado['mensaje'];
+        }
+        
+        header('Location: index.php?accion=crud_personas');
+        exit;
         break;
     
     // === PANEL DE ADMINISTRACIÓN ===
@@ -373,9 +510,18 @@ switch ($accion) {
             exit;
         }
         
+        // Incluir el controlador de peticiones
+        require_once '../src/controllers/PeticionEventoController.php';
+        $peticionController = new PeticionEventoController($pdo);
+        
         $peticion_id = $_GET['id'] ?? 0;
-        $stmt = $pdo->prepare("UPDATE peticiones_evento SET estado = 'APROBADA' WHERE id = ?");
-        $stmt->execute([$peticion_id]);
+        $resultado = $peticionController->aprobarPeticion($peticion_id);
+        
+        if ($resultado['success']) {
+            $_SESSION['mensaje_exito'] = "Evento aprobado y creado exitosamente. Código: " . $resultado['cod_evento'];
+        } else {
+            $_SESSION['mensaje_error'] = $resultado['mensaje'];
+        }
         
         header('Location: index.php?accion=peticiones_eventos_admin');
         exit;
@@ -387,9 +533,18 @@ switch ($accion) {
             exit;
         }
         
+        // Incluir el controlador de peticiones
+        require_once '../src/controllers/PeticionEventoController.php';
+        $peticionController = new PeticionEventoController($pdo);
+        
         $peticion_id = $_GET['id'] ?? 0;
-        $stmt = $pdo->prepare("UPDATE peticiones_evento SET estado = 'RECHAZADA' WHERE id = ?");
-        $stmt->execute([$peticion_id]);
+        $resultado = $peticionController->rechazarPeticion($peticion_id);
+        
+        if ($resultado['success']) {
+            $_SESSION['mensaje_exito'] = "Petición rechazada exitosamente";
+        } else {
+            $_SESSION['mensaje_error'] = $resultado['mensaje'];
+        }
         
         header('Location: index.php?accion=peticiones_eventos_admin');
         exit;

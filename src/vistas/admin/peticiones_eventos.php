@@ -37,20 +37,20 @@
         </div>
 
         <!-- Mensajes -->
-        <?php if (isset($_SESSION['success'])): ?>
+        <?php if (isset($_SESSION['mensaje_exito'])): ?>
             <div class="alert alert-success alert-dismissible fade show" role="alert">
-                <i class="fas fa-check-circle me-2"></i><?php echo $_SESSION['success']; ?>
+                <i class="fas fa-check-circle me-2"></i><?php echo $_SESSION['mensaje_exito']; ?>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
-            <?php unset($_SESSION['success']); ?>
+            <?php unset($_SESSION['mensaje_exito']); ?>
         <?php endif; ?>
 
-        <?php if (isset($_SESSION['error'])): ?>
+        <?php if (isset($_SESSION['mensaje_error'])): ?>
             <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                <i class="fas fa-exclamation-triangle me-2"></i><?php echo $_SESSION['error']; ?>
+                <i class="fas fa-exclamation-triangle me-2"></i><?php echo $_SESSION['mensaje_error']; ?>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
-            <?php unset($_SESSION['error']); ?>
+            <?php unset($_SESSION['mensaje_error']); ?>
         <?php endif; ?>
 
         <!-- Filtros -->
@@ -103,15 +103,22 @@
                     $params[] = '%' . $_GET['buscar'] . '%';
                 }
                 
-                $sql = "SELECT pe.*, p.nom_user as docente_nombre 
-                        FROM peticiones_evento pe 
-                        JOIN persona p ON pe.docente_id = p.id_user 
-                        $where 
-                        ORDER BY pe.fecha_peticion DESC";
+                // Usar el controlador de peticiones
+                require_once '../src/controllers/PeticionEventoController.php';
+                $peticionController = new PeticionEventoController($pdo);
                 
-                $stmt = $pdo->prepare($sql);
-                $stmt->execute($params);
-                $peticiones = $stmt->fetchAll();
+                if (!empty($_GET['estado'])) {
+                    $peticiones = $peticionController->getPeticionesPorEstado($_GET['estado']);
+                } else {
+                    $peticiones = $peticionController->getPeticiones();
+                }
+                
+                // Aplicar filtro de búsqueda si existe
+                if (!empty($_GET['buscar'])) {
+                    $peticiones = array_filter($peticiones, function($peticion) {
+                        return stripos($peticion['nombre_evento'], $_GET['buscar']) !== false;
+                    });
+                }
                 ?>
                 
                 <?php if (empty($peticiones)): ?>

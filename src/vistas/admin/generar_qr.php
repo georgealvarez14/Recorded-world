@@ -37,20 +37,20 @@
         </div>
 
         <!-- Mensajes -->
-        <?php if (isset($_SESSION['success'])): ?>
+        <?php if (isset($_SESSION['mensaje_exito'])): ?>
             <div class="alert alert-success alert-dismissible fade show" role="alert">
-                <i class="fas fa-check-circle me-2"></i><?php echo $_SESSION['success']; ?>
+                <i class="fas fa-check-circle me-2"></i><?php echo $_SESSION['mensaje_exito']; ?>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
-            <?php unset($_SESSION['success']); ?>
+            <?php unset($_SESSION['mensaje_exito']); ?>
         <?php endif; ?>
 
-        <?php if (isset($_SESSION['error'])): ?>
+        <?php if (isset($_SESSION['mensaje_error'])): ?>
             <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                <i class="fas fa-exclamation-triangle me-2"></i><?php echo $_SESSION['error']; ?>
+                <i class="fas fa-exclamation-triangle me-2"></i><?php echo $_SESSION['mensaje_error']; ?>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
-            <?php unset($_SESSION['error']); ?>
+            <?php unset($_SESSION['mensaje_error']); ?>
         <?php endif; ?>
 
         <!-- Estadísticas Rápidas -->
@@ -141,7 +141,7 @@
                                     <input type="hidden" name="accion" value="generar_qr_masivo_grado">
                                     <div class="mb-3">
                                         <label for="grado" class="form-label">Seleccionar Grado:</label>
-                                        <select class="form-select" name="grado" id="grado" required>
+                                        <select class="form-select" name="cod_grado" id="grado" required>
                                             <option value="">Selecciona un grado...</option>
                                             <?php
                                             $stmt = $pdo->query("SELECT * FROM grado ORDER BY descripcion");
