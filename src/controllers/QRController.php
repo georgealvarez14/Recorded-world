@@ -342,6 +342,12 @@ class QRController {
                 
                 // Guardar el archivo
                 $result->saveToFile($ruta_archivo);
+                
+                // Verificar que el archivo se creó correctamente
+                if (!file_exists($ruta_archivo)) {
+                    throw new Exception("No se pudo crear el archivo QR");
+                }
+                
             } else {
                 // Crear un QR simple como fallback
                 $this->generarQRSimple($contenido, $ruta_archivo);

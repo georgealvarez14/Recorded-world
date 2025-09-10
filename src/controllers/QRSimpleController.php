@@ -4,6 +4,11 @@
  * Genera y maneja códigos QR para personas y eventos
  */
 
+// Incluir autoload de Composer para las librerías QR
+if (file_exists(__DIR__ . '/../../vendor/autoload.php')) {
+    require_once __DIR__ . '/../../vendor/autoload.php';
+}
+
 class QRSimpleController {
     
     private $pdo;
@@ -41,16 +46,14 @@ class QRSimpleController {
                 'fecha_generacion' => date('Y-m-d H:i:s')
             ]);
             
-            // Generar QR usando API gratuita
-            $qr_url = "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=" . urlencode($qr_content);
+            // Generar QR usando librería local
             $qr_filename = 'persona_' . $id_user . '_' . date('YmdHis') . '.png';
             $qr_path = $qr_dir . $qr_filename;
             
-            // Descargar y guardar el QR
-            $qr_image = file_get_contents($qr_url);
-            if ($qr_image !== false) {
-                file_put_contents($qr_path, $qr_image);
-                
+            // Generar QR con la librería local
+            $success = $this->generarQRConLibreria($qr_content, $qr_path);
+            
+            if ($success) {
                 // Actualizar base de datos
                 $stmt = $this->pdo->prepare("UPDATE persona SET codigo_qr = ? WHERE id_user = ?");
                 $stmt->execute([$qr_path, $id_user]);
@@ -102,16 +105,14 @@ class QRSimpleController {
                 'fecha_generacion' => date('Y-m-d H:i:s')
             ]);
             
-            // Generar QR usando API gratuita
-            $qr_url = "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=" . urlencode($qr_content);
+            // Generar QR usando librería local
             $qr_filename = 'evento_' . $cod_evento . '_' . date('YmdHis') . '.png';
             $qr_path = $qr_dir . $qr_filename;
             
-            // Descargar y guardar el QR
-            $qr_image = file_get_contents($qr_url);
-            if ($qr_image !== false) {
-                file_put_contents($qr_path, $qr_image);
-                
+            // Generar QR con la librería local
+            $success = $this->generarQRConLibreria($qr_content, $qr_path);
+            
+            if ($success) {
                 // Actualizar base de datos
                 $stmt = $this->pdo->prepare("UPDATE evento SET qr = ? WHERE cod_evento = ?");
                 $stmt->execute([$qr_path, $cod_evento]);
@@ -211,6 +212,29 @@ class QRSimpleController {
         } catch (Exception $e) {
             error_log("Error obteniendo info QR: " . $e->getMessage());
             return ['existe' => false];
+        }
+    }
+    
+    /**
+     * Genera QR usando la librería local
+     */
+    private function generarQRConLibreria($contenido, $filepath) {
+        try {
+            // Crear QR usando la librería local
+            $qrCode = new \Endroid\QrCode\QrCode($contenido);
+            $qrCode->setSize(300);
+            $qrCode->setMargin(10);
+            
+            $writer = new \Endroid\QrCode\Writer\PngWriter();
+            $result = $writer->write($qrCode);
+            
+            // Guardar la imagen QR
+            $result->saveToFile($filepath);
+            
+            return file_exists($filepath);
+            
+        } catch (Exception $e) {
+            throw new Exception('Error al generar QR con librería: ' . $e->getMessage());
         }
     }
 }
