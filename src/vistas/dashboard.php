@@ -97,6 +97,14 @@
                     </div>
                     <div class="card-body">
                         <div class="d-grid gap-2">
+                            <?php if ($_SESSION['usuario_tipo'] === 'ADM'): ?>
+                                <a href="index.php?accion=inicio" class="btn btn-outline-warning">
+                                    👑 Panel de Administración
+                                </a>
+                                <a href="index.php?accion=qr_dashboard" class="btn btn-outline-success">
+                                    📱 Sistema de Códigos QR
+                                </a>
+                            <?php endif; ?>
                             <a href="index.php?accion=personas" class="btn btn-outline-primary">
                                 👥 Gestionar Personas
                             </a>

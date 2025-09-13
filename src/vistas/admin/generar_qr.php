@@ -1,11 +1,43 @@
+<?php
+// Incluir el nuevo controlador QR
+require_once __DIR__ . '/../../controllers/QRController.php';
+
+// Crear instancia del controlador
+$qrController = new QRController($pdo);
+
+// Obtener estadísticas actualizadas
+$stats = $qrController->obtenerEstadisticas();
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sistema de Códigos QR - Admin</title>
+    <title>Sistema de Códigos QR - Admin (Nueva Librería)</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .card {
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            border: none;
+            border-radius: 15px;
+        }
+        .card-header {
+            border-radius: 15px 15px 0 0 !important;
+        }
+        .btn {
+            border-radius: 10px;
+            transition: all 0.3s ease;
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+    </style>
 </head>
 <body>
     <!-- Navegación -->
@@ -69,10 +101,7 @@
             <div class="col-md-3">
                 <div class="bg-success text-white rounded p-3 text-center">
                     <div class="h2 fw-bold">
-                        <?php 
-                        $stmt = $pdo->query("SELECT COUNT(*) as total FROM persona WHERE codigo_qr IS NOT NULL");
-                        echo $stmt->fetch()['total'];
-                        ?>
+                        <?php echo isset($stats['personas']) ? $stats['personas'] : 0; ?>
                     </div>
                     <p class="mb-0"><i class="fas fa-qrcode me-2"></i>QR Personas</p>
                 </div>
@@ -91,10 +120,7 @@
             <div class="col-md-3">
                 <div class="bg-warning text-white rounded p-3 text-center">
                     <div class="h2 fw-bold">
-                        <?php 
-                        $stmt = $pdo->query("SELECT COUNT(*) as total FROM evento WHERE qr IS NOT NULL");
-                        echo $stmt->fetch()['total'];
-                        ?>
+                        <?php echo isset($stats['eventos']) ? $stats['eventos'] : 0; ?>
                     </div>
                     <p class="mb-0"><i class="fas fa-qrcode me-2"></i>QR Eventos</p>
                 </div>
@@ -141,17 +167,17 @@
                                     <input type="hidden" name="accion" value="generar_qr_masivo_grado">
                                     <div class="mb-3">
                                         <label for="grado" class="form-label">Seleccionar Grado:</label>
-                                        <select class="form-select" name="cod_grado" id="grado" required>
+                                        <select class="form-select" name="grado_id" id="grado" required>
                                             <option value="">Selecciona un grado...</option>
                                             <?php
-                                            $stmt = $pdo->query("SELECT * FROM grado ORDER BY descripcion");
+                                            $stmt = $pdo->query("SELECT * FROM grado ORDER BY nombre_grado");
                                             $grados = $stmt->fetchAll();
                                             foreach ($grados as $grado) {
-                                                $stmt = $pdo->prepare("SELECT COUNT(*) as total FROM persona WHERE tipo_persona = 'EST' AND cod_grado LIKE ?");
-                                                $stmt->execute([$grado['cod_grado'] . '%']);
+                                                $stmt = $pdo->prepare("SELECT COUNT(*) as total FROM persona WHERE tipo_persona = 'EST' AND id_grado = ?");
+                                                $stmt->execute([$grado['id_grado']]);
                                                 $total_estudiantes = $stmt->fetch()['total'];
                                                 
-                                                echo "<option value='{$grado['cod_grado']}'>{$grado['descripcion']} ({$total_estudiantes} estudiantes)</option>";
+                                                echo "<option value='{$grado['id_grado']}'>{$grado['nombre_grado']} ({$total_estudiantes} estudiantes)</option>";
                                             }
                                             ?>
                                         </select>
@@ -269,11 +295,16 @@
                                             <option value="">Selecciona un grado...</option>
                                             <?php
                                             foreach ($grados as $grado) {
-                                                $stmt = $pdo->prepare("SELECT COUNT(*) as total FROM persona WHERE tipo_persona = 'EST' AND cod_grado LIKE ? AND codigo_qr IS NOT NULL");
-                                                $stmt->execute([$grado['cod_grado'] . '%']);
+                                                $stmt = $pdo->prepare("
+                                                    SELECT COUNT(*) as total 
+                                                    FROM persona p 
+                                                    JOIN qr_persona qp ON p.id_user = qp.id_user 
+                                                    WHERE p.tipo_persona = 'EST' AND p.id_grado = ? AND qp.estado_qr = 'ACTIVO'
+                                                ");
+                                                $stmt->execute([$grado['id_grado']]);
                                                 $total_qr = $stmt->fetch()['total'];
                                                 
-                                                echo "<option value='{$grado['cod_grado']}'>{$grado['descripcion']} ({$total_qr} QR)</option>";
+                                                echo "<option value='{$grado['id_grado']}'>{$grado['nombre_grado']} ({$total_qr} QR)</option>";
                                             }
                                             ?>
                                         </select>

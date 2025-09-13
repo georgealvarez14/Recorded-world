@@ -181,7 +181,40 @@ switch ($accion) {
         exit;
         break;
     
-    // === SISTEMA QR ===
+    // === SISTEMA QR ORGANIZADO ===
+    case 'qr_dashboard':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        include '../src/vistas/qr/dashboard.php';
+        break;
+    
+    case 'qr_generar_masivo':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        include '../src/vistas/qr/generar_masivo.php';
+        break;
+    
+    case 'qr_lista':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        include '../src/vistas/qr/lista.php';
+        break;
+    
+    case 'qr_generar':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        include '../src/vistas/qr/generar_individual.php';
+        break;
+    
+    // Mantener compatibilidad con sistema anterior
     case 'generar_qr':
         if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
             header('Location: index.php?accion=login');
@@ -254,13 +287,13 @@ switch ($accion) {
         require_once '../src/controllers/QRController.php';
         $qrController = new QRController($pdo);
         
-        $cod_grado = $_POST['cod_grado'] ?? '';
-        $resultado = $qrController->generarQRMasivoGrado($cod_grado);
+        $gradoId = $_POST['grado_id'] ?? '';
+        $resultado = $qrController->generarQRMasivoPorGrado($gradoId);
         
         if ($resultado['success']) {
-            $_SESSION['mensaje_exito'] = $resultado['mensaje'];
+            $_SESSION['mensaje_exito'] = $resultado['message'];
         } else {
-            $_SESSION['mensaje_error'] = $resultado['mensaje'];
+            $_SESSION['mensaje_error'] = $resultado['message'];
         }
         
         header('Location: index.php?accion=generar_qr');
@@ -278,12 +311,12 @@ switch ($accion) {
         $qrController = new QRController($pdo);
         
         $tipo_persona = $_POST['tipo_persona'] ?? '';
-        $resultado = $qrController->generarQRMasivoTipo($tipo_persona);
+        $resultado = $qrController->generarQRMasivoPorTipo($tipo_persona);
         
         if ($resultado['success']) {
-            $_SESSION['mensaje_exito'] = $resultado['mensaje'];
+            $_SESSION['mensaje_exito'] = $resultado['message'];
         } else {
-            $_SESSION['mensaje_error'] = $resultado['mensaje'];
+            $_SESSION['mensaje_error'] = $resultado['message'];
         }
         
         header('Location: index.php?accion=generar_qr');
@@ -1003,6 +1036,187 @@ switch ($accion) {
             exit;
         }
         include '../src/vistas/docente/registrar_asistencia_estudiante.php';
+        break;
+    
+    // === NUEVAS ACCIONES QR ORGANIZADAS ===
+    case 'qr_generar_masivo_grado':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        require_once '../src/controllers/QRSystemController.php';
+        $qrSystem = new QRSystemController($pdo);
+        
+        $gradoId = $_POST['grado_id'] ?? '';
+        $resultado = $qrSystem->generarMasivo('grado', $gradoId);
+        
+        if ($resultado['success']) {
+            $_SESSION['mensaje_exito'] = $resultado['message'];
+        } else {
+            $_SESSION['mensaje_error'] = $resultado['message'];
+        }
+        
+        header('Location: index.php?accion=qr_dashboard');
+        exit;
+        break;
+    
+    case 'qr_generar_masivo_tipo':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        require_once '../src/controllers/QRSystemController.php';
+        $qrSystem = new QRSystemController($pdo);
+        
+        $tipoPersona = $_POST['tipo_persona'] ?? '';
+        $resultado = $qrSystem->generarMasivo('tipo_persona', $tipoPersona);
+        
+        if ($resultado['success']) {
+            $_SESSION['mensaje_exito'] = $resultado['message'];
+        } else {
+            $_SESSION['mensaje_error'] = $resultado['message'];
+        }
+        
+        header('Location: index.php?accion=qr_dashboard');
+        exit;
+        break;
+    
+    case 'qr_generar_masivo_todos_estudiantes':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        require_once '../src/controllers/QRSystemController.php';
+        $qrSystem = new QRSystemController($pdo);
+        
+        $resultado = $qrSystem->generarMasivo('todos_estudiantes', null);
+        
+        if ($resultado['success']) {
+            $_SESSION['mensaje_exito'] = $resultado['message'];
+        } else {
+            $_SESSION['mensaje_error'] = $resultado['message'];
+        }
+        
+        header('Location: index.php?accion=qr_dashboard');
+        exit;
+        break;
+    
+    case 'qr_generar_masivo_todos_eventos':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        require_once '../src/controllers/QRSystemController.php';
+        $qrSystem = new QRSystemController($pdo);
+        
+        $resultado = $qrSystem->generarMasivo('todos_eventos', null);
+        
+        if ($resultado['success']) {
+            $_SESSION['mensaje_exito'] = $resultado['message'];
+        } else {
+            $_SESSION['mensaje_error'] = $resultado['message'];
+        }
+        
+        header('Location: index.php?accion=qr_dashboard');
+        exit;
+        break;
+    
+    case 'qr_eliminar':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        require_once '../src/controllers/QRSystemController.php';
+        $qrSystem = new QRSystemController($pdo);
+        
+        $tipo = $_POST['tipo'] ?? '';
+        $id = $_POST['id'] ?? '';
+        $resultado = $qrSystem->gestionarQR('eliminar', $tipo, $id);
+        
+        if ($resultado['success']) {
+            $_SESSION['mensaje_exito'] = $resultado['message'];
+        } else {
+            $_SESSION['mensaje_error'] = $resultado['message'];
+        }
+        
+        header('Location: index.php?accion=qr_lista&tipo=' . $tipo);
+        exit;
+        break;
+    
+    case 'obtener_personas':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Content-Type: application/json');
+            echo json_encode(['error' => 'No autorizado']);
+            exit;
+        }
+        
+        $tipo = $_GET['tipo'] ?? '';
+        $grado = $_GET['grado'] ?? '';
+        
+        try {
+            if ($tipo === 'EST' && $grado) {
+                $stmt = $pdo->prepare("
+                    SELECT p.id_user, p.nombre_user, p.apellido_user, p.correo_user, p.telefono_user, p.tipo_persona, g.nombre_grado
+                    FROM persona p 
+                    LEFT JOIN grado g ON p.id_grado = g.id_grado
+                    WHERE p.tipo_persona = 'EST' AND p.id_grado = ?
+                    ORDER BY p.nombre_user, p.apellido_user
+                ");
+                $stmt->execute([$grado]);
+            } else {
+                $stmt = $pdo->prepare("
+                    SELECT p.id_user, p.nombre_user, p.apellido_user, p.correo_user, p.telefono_user, p.tipo_persona, g.nombre_grado
+                    FROM persona p 
+                    LEFT JOIN grado g ON p.id_grado = g.id_grado
+                    WHERE p.tipo_persona = ?
+                    ORDER BY p.nombre_user, p.apellido_user
+                ");
+                $stmt->execute([$tipo]);
+            }
+            
+            $personas = $stmt->fetchAll();
+            header('Content-Type: application/json');
+            echo json_encode($personas);
+        } catch (Exception $e) {
+            header('Content-Type: application/json');
+            echo json_encode(['error' => 'Error al obtener personas']);
+        }
+        exit;
+        break;
+    
+    case 'generar_qr_individual':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        require_once '../src/controllers/QRSystemController.php';
+        $qrSystem = new QRSystemController($pdo);
+        
+        $idUser = $_POST['id_user'] ?? '';
+        $idEvento = $_POST['id_evento'] ?? '';
+        
+        if ($idUser) {
+            $resultado = $qrSystem->gestionarQR('generar', 'persona', $idUser);
+        } elseif ($idEvento) {
+            $resultado = $qrSystem->gestionarQR('generar', 'evento', $idEvento);
+        } else {
+            $resultado = ['success' => false, 'message' => 'Debe seleccionar una persona o evento'];
+        }
+        
+        if ($resultado['success']) {
+            $_SESSION['mensaje_exito'] = $resultado['message'];
+        } else {
+            $_SESSION['mensaje_error'] = $resultado['message'];
+        }
+        
+        header('Location: index.php?accion=qr_generar');
+        exit;
         break;
     
     // === PÁGINA POR DEFECTO ===

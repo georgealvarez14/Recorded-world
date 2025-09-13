@@ -296,3 +296,4 @@ uploads/qr/
 ---
 
 *Sistema QR corregido y optimizado el 7 de septiembre de 2024*
+

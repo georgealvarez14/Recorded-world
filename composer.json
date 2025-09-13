@@ -1,6 +1,6 @@
 {
     "require": {
-        "endroid/qr-code": "^4.6",
+        "simplesoftwareio/simple-qrcode": "^4.2",
         "phpmailer/phpmailer": "^6.10"
     }
 }

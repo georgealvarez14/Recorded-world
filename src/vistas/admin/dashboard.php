@@ -17,6 +17,9 @@
             </a>
             
             <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="index.php?accion=qr_dashboard">
+                    <i class="fas fa-qrcode me-2"></i>Sistema QR
+                </a>
                 <span class="navbar-text">
                     <i class="fas fa-user-shield me-2"></i>Admin: <?php echo htmlspecialchars($_SESSION['usuario_nombre']); ?>
                 </span>
@@ -168,11 +171,17 @@
                     <h5>Sistema de Códigos QR</h5>
                 </div>
                 <div class="admin-card-body">
-                    <a href="index.php?accion=generar_qr" class="btn btn-warning w-100">
-                        <i class="fas fa-qrcode me-2"></i>Generar Códigos QR
+                    <a href="index.php?accion=qr_dashboard" class="btn btn-warning w-100 mb-2">
+                        <i class="fas fa-tachometer-alt me-2"></i>Dashboard QR
                     </a>
-                    <a href="index.php?accion=ver_qr" class="btn btn-info w-100">
-                        <i class="fas fa-eye me-2"></i>Ver Códigos QR
+                    <a href="index.php?accion=qr_generar" class="btn btn-primary w-100 mb-2">
+                        <i class="fas fa-user-plus me-2"></i>Generar Individual
+                    </a>
+                    <a href="index.php?accion=qr_generar_masivo" class="btn btn-success w-100 mb-2">
+                        <i class="fas fa-users me-2"></i>Generar Masivo
+                    </a>
+                    <a href="index.php?accion=qr_lista&tipo=personas" class="btn btn-info w-100">
+                        <i class="fas fa-list me-2"></i>Ver QR Generados
                     </a>
                 </div>
             </div>

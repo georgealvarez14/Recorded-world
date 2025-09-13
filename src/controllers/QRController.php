@@ -1,468 +1,453 @@
 <?php
 /**
- * Controlador para manejar la generación de códigos QR
- * Gestiona QR para personas, eventos y generación masiva
+ * Controlador QR Moderno
+ * Sistema de generación de códigos QR usando SimpleSoftwareIO/simple-qrcode
+ * Versión: 2.0 - Completamente rediseñado
  */
 
-// Incluir autoload de Composer para las librerías QR
-if (file_exists(__DIR__ . '/../../vendor/autoload.php')) {
-    require_once __DIR__ . '/../../vendor/autoload.php';
-}
+// Incluir autoload de Composer
+require_once __DIR__ . '/../../vendor/autoload.php';
+
+use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class QRController {
     private $pdo;
-    private $qr_dir;
+    private $uploadPath;
     
     public function __construct($pdo) {
         $this->pdo = $pdo;
-        $this->qr_dir = '../uploads/qr/';
-        
-        // Crear directorios si no existen
-        $this->crearDirectoriosQR();
+        $this->uploadPath = __DIR__ . '/../../uploads/qr/';
+        $this->crearDirectorios();
     }
     
     /**
-     * Crea los directorios necesarios para los QR
+     * Crear directorios necesarios para QR
      */
-    private function crearDirectoriosQR() {
+    private function crearDirectorios() {
         $directorios = [
-            $this->qr_dir,
-            $this->qr_dir . 'personas/',
-            $this->qr_dir . 'eventos/',
-            $this->qr_dir . 'estudiantes/',
-            $this->qr_dir . 'docentes/',
-            $this->qr_dir . 'acudientes/'
+            $this->uploadPath,
+            $this->uploadPath . 'personas/',
+            $this->uploadPath . 'eventos/',
+            $this->uploadPath . 'estudiantes/',
+            $this->uploadPath . 'docentes/',
+            $this->uploadPath . 'acudientes/',
+            $this->uploadPath . 'admin/'
         ];
         
         foreach ($directorios as $dir) {
             if (!is_dir($dir)) {
-                mkdir($dir, 0777, true);
+                mkdir($dir, 0755, true);
             }
         }
     }
     
     /**
-     * Genera QR para una persona específica
+     * Generar QR para una persona específica
      */
-    public function generarQRPersona($persona_id) {
+    public function generarQRPersona($personaId) {
         try {
             // Obtener datos de la persona
             $stmt = $this->pdo->prepare("
-                SELECT p.*, g.descripcion as grado_nombre, c.descripcion as ciudad_nombre
+                SELECT p.*, g.nombre_grado, c.descripcion as ciudad_nombre
                 FROM persona p 
-                LEFT JOIN grado g ON p.cod_grado = g.cod_grado
-                LEFT JOIN ciudad c ON p.ciudad = c.cod_ciudad
+                LEFT JOIN grado g ON p.id_grado = g.id_grado
+                LEFT JOIN ciudad c ON p.cod_ciudad = c.cod_ciudad
                 WHERE p.id_user = ?
             ");
-            $stmt->execute([$persona_id]);
+            $stmt->execute([$personaId]);
             $persona = $stmt->fetch();
             
             if (!$persona) {
-                throw new Exception("Persona no encontrada");
+                return ['success' => false, 'message' => 'Persona no encontrada'];
             }
             
-            // Generar contenido del QR
-            $qr_content = $this->generarContenidoQRPersona($persona);
+            // Crear contenido JSON para el QR
+            $contenido = [
+                'tipo' => 'PERSONA',
+                'id' => $persona['id_user'],
+                'nombre' => $persona['nombre_user'],
+                'apellido' => $persona['apellido_user'],
+                'tipo_persona' => $persona['tipo_persona'],
+                'email' => $persona['correo_user'],
+                'telefono' => $persona['telefono_user'],
+                'grado' => $persona['nombre_grado'] ?? 'N/A',
+                'grupo' => $persona['grupo_user'] ?? 'N/A',
+                'ciudad' => $persona['ciudad_nombre'] ?? 'N/A',
+                'fecha_generacion' => date('Y-m-d H:i:s')
+            ];
             
             // Generar nombre del archivo
-            $filename = 'persona_' . $persona_id . '_' . str_replace(' ', '_', $persona['nom_user']) . '.png';
-            $qr_path = $this->qr_dir . 'personas/' . $filename;
+            $nombreArchivo = $this->generarNombreArchivo($persona, 'persona');
+            $rutaCompleta = $this->uploadPath . 'personas/' . $nombreArchivo;
             
-            // Generar QR
-            $this->generarQR($qr_content, $qr_path);
+            // Generar QR usando SimpleSoftwareIO
+            $qrCode = QrCode::format('png')
+                ->size(300)
+                ->margin(2)
+                ->generate(json_encode($contenido, JSON_UNESCAPED_UNICODE));
+            
+            // Guardar archivo
+            file_put_contents($rutaCompleta, $qrCode);
             
             // Actualizar base de datos
-            $stmt = $this->pdo->prepare("
-                UPDATE persona 
-                SET codigo_qr = ? 
-                WHERE id_user = ?
-            ");
-            $stmt->execute([$qr_path, $persona_id]);
+            $this->actualizarQRPersona($personaId, $nombreArchivo);
             
             return [
                 'success' => true,
-                'qr_path' => $qr_path,
-                'mensaje' => 'QR generado exitosamente para ' . $persona['nom_user']
+                'message' => 'QR generado exitosamente',
+                'archivo' => $nombreArchivo,
+                'ruta' => $rutaCompleta,
+                'tamaño' => filesize($rutaCompleta)
             ];
             
         } catch (Exception $e) {
-            error_log("Error generando QR para persona: " . $e->getMessage());
-            return [
-                'success' => false,
-                'mensaje' => 'Error al generar QR: ' . $e->getMessage()
-            ];
+            return ['success' => false, 'message' => 'Error: ' . $e->getMessage()];
         }
     }
     
     /**
-     * Genera QR para un evento específico
+     * Generar QR para un evento específico
      */
-    public function generarQREvento($cod_evento) {
+    public function generarQREvento($eventoId) {
         try {
             // Obtener datos del evento
             $stmt = $this->pdo->prepare("
-                SELECT e.*, m.descripcion as materia_nombre
+                SELECT e.*, m.nombre_materia
                 FROM evento e 
-                LEFT JOIN materias m ON e.materia = m.cod_categoria
-                WHERE e.cod_evento = ?
+                LEFT JOIN materias m ON e.id_materia = m.id_materia
+                WHERE e.id_evento = ?
             ");
-            $stmt->execute([$cod_evento]);
+            $stmt->execute([$eventoId]);
             $evento = $stmt->fetch();
             
             if (!$evento) {
-                throw new Exception("Evento no encontrado");
+                return ['success' => false, 'message' => 'Evento no encontrado'];
             }
             
-            // Generar contenido del QR
-            $qr_content = $this->generarContenidoQREvento($evento);
+            // Crear contenido JSON para el QR
+            $contenido = [
+                'tipo' => 'EVENTO',
+                'id' => $evento['id_evento'],
+                'codigo' => $evento['cod_evento'],
+                'nombre' => $evento['nombre_evento'],
+                'descripcion' => $evento['descripcion_evento'],
+                'fecha' => $evento['fecha_evento'],
+                'hora' => $evento['hora_evento'],
+                'ubicacion' => $evento['ubicacion_evento'],
+                'materia' => $evento['nombre_materia'] ?? 'General',
+                'aforo' => $evento['aforo_evento'],
+                'estado' => $evento['estado_evento'],
+                'fecha_generacion' => date('Y-m-d H:i:s')
+            ];
             
             // Generar nombre del archivo
-            $filename = 'evento_' . $cod_evento . '_' . str_replace(' ', '_', $evento['nom_evento']) . '.png';
-            $qr_path = $this->qr_dir . 'eventos/' . $filename;
+            $nombreArchivo = $this->generarNombreArchivo($evento, 'evento');
+            $rutaCompleta = $this->uploadPath . 'eventos/' . $nombreArchivo;
             
-            // Generar QR
-            $this->generarQR($qr_content, $qr_path);
+            // Generar QR usando SimpleSoftwareIO
+            $qrCode = QrCode::format('png')
+                ->size(300)
+                ->margin(2)
+                ->generate(json_encode($contenido, JSON_UNESCAPED_UNICODE));
+            
+            // Guardar archivo
+            file_put_contents($rutaCompleta, $qrCode);
             
             // Actualizar base de datos
-            $stmt = $this->pdo->prepare("
-                UPDATE evento 
-                SET qr = ? 
-                WHERE cod_evento = ?
-            ");
-            $stmt->execute([$qr_path, $cod_evento]);
+            $this->actualizarQREvento($eventoId, $nombreArchivo);
             
             return [
                 'success' => true,
-                'qr_path' => $qr_path,
-                'mensaje' => 'QR generado exitosamente para el evento ' . $evento['nom_evento']
+                'message' => 'QR generado exitosamente',
+                'archivo' => $nombreArchivo,
+                'ruta' => $rutaCompleta,
+                'tamaño' => filesize($rutaCompleta)
             ];
             
         } catch (Exception $e) {
-            error_log("Error generando QR para evento: " . $e->getMessage());
-            return [
-                'success' => false,
-                'mensaje' => 'Error al generar QR: ' . $e->getMessage()
-            ];
+            return ['success' => false, 'message' => 'Error: ' . $e->getMessage()];
         }
     }
     
     /**
-     * Genera QR masivo para estudiantes de un grado
+     * Generación masiva de QR por grado
      */
-    public function generarQRMasivoGrado($cod_grado) {
+    public function generarQRMasivoPorGrado($gradoId) {
         try {
             // Obtener estudiantes del grado
             $stmt = $this->pdo->prepare("
-                SELECT p.*, g.descripcion as grado_nombre
+                SELECT p.*, g.nombre_grado
                 FROM persona p 
-                LEFT JOIN grado g ON p.cod_grado = g.cod_grado
-                WHERE p.tipo_persona = 'EST' AND p.cod_grado = ?
+                JOIN grado g ON p.id_grado = g.id_grado
+                WHERE p.id_grado = ? AND p.tipo_persona = 'EST'
+                ORDER BY p.nombre_user, p.apellido_user
             ");
-            $stmt->execute([$cod_grado]);
+            $stmt->execute([$gradoId]);
             $estudiantes = $stmt->fetchAll();
             
             if (empty($estudiantes)) {
-                throw new Exception("No hay estudiantes en el grado seleccionado");
+                return ['success' => false, 'message' => 'No se encontraron estudiantes en este grado'];
             }
             
-            $generados = 0;
-            $errores = [];
+            $resultados = [];
+            $exitosos = 0;
+            $errores = 0;
             
             foreach ($estudiantes as $estudiante) {
                 $resultado = $this->generarQRPersona($estudiante['id_user']);
+                $resultados[] = [
+                    'estudiante' => $estudiante['nombre_user'] . ' ' . $estudiante['apellido_user'],
+                    'resultado' => $resultado
+                ];
+                
                 if ($resultado['success']) {
-                    $generados++;
+                    $exitosos++;
                 } else {
-                    $errores[] = $estudiante['nom_user'] . ': ' . $resultado['mensaje'];
+                    $errores++;
                 }
             }
             
             return [
                 'success' => true,
-                'generados' => $generados,
+                'message' => "Generación masiva completada: {$exitosos} exitosos, {$errores} errores",
                 'total' => count($estudiantes),
+                'exitosos' => $exitosos,
                 'errores' => $errores,
-                'mensaje' => "Se generaron $generados QR de " . count($estudiantes) . " estudiantes"
+                'detalles' => $resultados
             ];
             
         } catch (Exception $e) {
-            error_log("Error generando QR masivo por grado: " . $e->getMessage());
-            return [
-                'success' => false,
-                'mensaje' => 'Error al generar QR masivo: ' . $e->getMessage()
-            ];
+            return ['success' => false, 'message' => 'Error: ' . $e->getMessage()];
         }
     }
     
     /**
-     * Genera QR masivo para un tipo de persona
+     * Generación masiva de QR por tipo de persona
      */
-    public function generarQRMasivoTipo($tipo_persona) {
+    public function generarQRMasivoPorTipo($tipoPersona) {
         try {
             // Obtener personas del tipo especificado
             $stmt = $this->pdo->prepare("
-                SELECT p.*, g.descripcion as grado_nombre
+                SELECT p.*, g.nombre_grado
                 FROM persona p 
-                LEFT JOIN grado g ON p.cod_grado = g.cod_grado
+                LEFT JOIN grado g ON p.id_grado = g.id_grado
                 WHERE p.tipo_persona = ?
+                ORDER BY p.nombre_user, p.apellido_user
             ");
-            $stmt->execute([$tipo_persona]);
+            $stmt->execute([$tipoPersona]);
             $personas = $stmt->fetchAll();
             
             if (empty($personas)) {
-                throw new Exception("No hay personas del tipo seleccionado");
+                return ['success' => false, 'message' => "No se encontraron personas del tipo {$tipoPersona}"];
             }
             
-            $generados = 0;
-            $errores = [];
+            $resultados = [];
+            $exitosos = 0;
+            $errores = 0;
             
             foreach ($personas as $persona) {
                 $resultado = $this->generarQRPersona($persona['id_user']);
+                $resultados[] = [
+                    'persona' => $persona['nombre_user'] . ' ' . $persona['apellido_user'],
+                    'resultado' => $resultado
+                ];
+                
                 if ($resultado['success']) {
-                    $generados++;
+                    $exitosos++;
                 } else {
-                    $errores[] = $persona['nom_user'] . ': ' . $resultado['mensaje'];
+                    $errores++;
                 }
             }
             
             return [
                 'success' => true,
-                'generados' => $generados,
+                'message' => "Generación masiva completada: {$exitosos} exitosos, {$errores} errores",
                 'total' => count($personas),
+                'exitosos' => $exitosos,
                 'errores' => $errores,
-                'mensaje' => "Se generaron $generados QR de " . count($personas) . " personas"
+                'detalles' => $resultados
             ];
             
         } catch (Exception $e) {
-            error_log("Error generando QR masivo por tipo: " . $e->getMessage());
-            return [
-                'success' => false,
-                'mensaje' => 'Error al generar QR masivo: ' . $e->getMessage()
-            ];
+            return ['success' => false, 'message' => 'Error: ' . $e->getMessage()];
         }
     }
     
     /**
-     * Genera QR para todos los eventos
+     * Generar nombre de archivo único
      */
-    public function generarQRTodosEventos() {
+    private function generarNombreArchivo($datos, $tipo) {
+        $timestamp = date('Ymd_His');
+        
+        if ($tipo === 'persona') {
+            $nombre = $this->limpiarNombre($datos['nombre_user'] . '_' . $datos['apellido_user']);
+            return "persona_{$datos['id_user']}_{$nombre}_{$timestamp}.png";
+        } else {
+            $nombre = $this->limpiarNombre($datos['nombre_evento']);
+            return "evento_{$datos['id_evento']}_{$nombre}_{$timestamp}.png";
+        }
+    }
+    
+    /**
+     * Limpiar nombre para archivo
+     */
+    private function limpiarNombre($nombre) {
+        $nombre = str_replace([' ', 'á', 'é', 'í', 'ó', 'ú', 'ñ'], ['_', 'a', 'e', 'i', 'o', 'u', 'n'], $nombre);
+        return preg_replace('/[^a-zA-Z0-9_]/', '', $nombre);
+    }
+    
+    /**
+     * Actualizar registro de QR en base de datos para persona
+     */
+    private function actualizarQRPersona($personaId, $nombreArchivo) {
         try {
-            // Obtener todos los eventos
-            $stmt = $this->pdo->query("SELECT cod_evento FROM evento");
-            $eventos = $stmt->fetchAll();
+            // Verificar si ya existe registro
+            $stmt = $this->pdo->prepare("SELECT * FROM qr_persona WHERE id_user = ?");
+            $stmt->execute([$personaId]);
+            $existe = $stmt->fetch();
             
-            if (empty($eventos)) {
-                throw new Exception("No hay eventos en el sistema");
-            }
-            
-            $generados = 0;
-            $errores = [];
-            
-            foreach ($eventos as $evento) {
-                $resultado = $this->generarQREvento($evento['cod_evento']);
-                if ($resultado['success']) {
-                    $generados++;
-                } else {
-                    $errores[] = $evento['cod_evento'] . ': ' . $resultado['mensaje'];
-                }
-            }
-            
-            return [
-                'success' => true,
-                'generados' => $generados,
-                'total' => count($eventos),
-                'errores' => $errores,
-                'mensaje' => "Se generaron $generados QR de " . count($eventos) . " eventos"
-            ];
-            
-        } catch (Exception $e) {
-            error_log("Error generando QR para todos los eventos: " . $e->getMessage());
-            return [
-                'success' => false,
-                'mensaje' => 'Error al generar QR para eventos: ' . $e->getMessage()
-            ];
-        }
-    }
-    
-    /**
-     * Genera contenido del QR para una persona
-     */
-    private function generarContenidoQRPersona($persona) {
-        $contenido = [
-            'tipo' => 'PERSONA',
-            'id' => $persona['id_user'],
-            'nombre' => $persona['nom_user'],
-            'tipo_persona' => $persona['tipo_persona'],
-            'email' => $persona['correo_user']
-        ];
-        
-        if ($persona['tipo_persona'] === 'EST') {
-            $contenido['grado'] = $persona['grado_nombre'] ?? 'N/A';
-            $contenido['grupo'] = $persona['grupo'] ?? 'N/A';
-        }
-        
-        if ($persona['ciudad_nombre']) {
-            $contenido['ciudad'] = $persona['ciudad_nombre'];
-        }
-        
-        return json_encode($contenido);
-    }
-    
-    /**
-     * Genera contenido del QR para un evento
-     */
-    private function generarContenidoQREvento($evento) {
-        $contenido = [
-            'tipo' => 'EVENTO',
-            'codigo' => $evento['cod_evento'],
-            'nombre' => $evento['nom_evento'],
-            'fecha' => $evento['fecha_inicio'],
-            'hora' => $evento['hora'],
-            'ubicacion' => $evento['ubicacion'],
-            'materia' => $evento['materia_nombre'] ?? $evento['materia']
-        ];
-        
-        return json_encode($contenido);
-    }
-    
-    /**
-     * Genera el archivo QR físico
-     */
-    private function generarQR($contenido, $ruta_archivo) {
-        try {
-            // Verificar si la librería Endroid QR está disponible
-            if (class_exists('Endroid\QrCode\QrCode')) {
-                // Generar QR con la librería Endroid
-                $qrCode = new \Endroid\QrCode\QrCode($contenido);
-                $qrCode->setSize(300);
-                $qrCode->setMargin(10);
-                
-                $writer = new \Endroid\QrCode\Writer\PngWriter();
-                $result = $writer->write($qrCode);
-                
-                // Guardar el archivo
-                $result->saveToFile($ruta_archivo);
-                
-                // Verificar que el archivo se creó correctamente
-                if (!file_exists($ruta_archivo)) {
-                    throw new Exception("No se pudo crear el archivo QR");
-                }
-                
+            if ($existe) {
+                // Actualizar registro existente
+                $stmt = $this->pdo->prepare("
+                    UPDATE qr_persona 
+                    SET ruta_qr = ?, fecha_generacion = NOW(), estado_qr = 'ACTIVO'
+                    WHERE id_user = ?
+                ");
+                $stmt->execute([$nombreArchivo, $personaId]);
             } else {
-                // Crear un QR simple como fallback
-                $this->generarQRSimple($contenido, $ruta_archivo);
+                // Crear nuevo registro
+                $stmt = $this->pdo->prepare("
+                    INSERT INTO qr_persona (id_user, ruta_qr, fecha_generacion, estado_qr)
+                    VALUES (?, ?, NOW(), 'ACTIVO')
+                ");
+                $stmt->execute([$personaId, $nombreArchivo]);
             }
-            
         } catch (Exception $e) {
-            error_log("Error generando archivo QR: " . $e->getMessage());
-            // Crear un QR simple como fallback
-            $this->generarQRSimple($contenido, $ruta_archivo);
+            error_log("Error actualizando QR persona: " . $e->getMessage());
         }
     }
     
     /**
-     * Genera un QR simple como fallback
+     * Actualizar registro de QR en base de datos para evento
      */
-    private function generarQRSimple($contenido, $ruta_archivo) {
-        // Crear una imagen simple con el contenido del QR
-        $width = 300;
-        $height = 300;
-        
-        $image = imagecreate($width, $height);
-        $white = imagecolorallocate($image, 255, 255, 255);
-        $black = imagecolorallocate($image, 0, 0, 0);
-        
-        // Fondo blanco
-        imagefill($image, 0, 0, $white);
-        
-        // Borde negro
-        imagerectangle($image, 0, 0, $width-1, $height-1, $black);
-        
-        // Texto del contenido
-        $font_size = 3;
-        $text = substr($contenido, 0, 50); // Limitar texto
-        $text_width = strlen($text) * imagefontwidth($font_size);
-        $text_height = imagefontheight($font_size);
-        
-        $x = ($width - $text_width) / 2;
-        $y = ($height - $text_height) / 2;
-        
-        imagestring($image, $font_size, $x, $y, $text, $black);
-        
-        // Guardar imagen
-        imagepng($image, $ruta_archivo);
-        imagedestroy($image);
-    }
-    
-    /**
-     * Elimina el QR de una persona
-     */
-    public function eliminarQRPersona($persona_id) {
+    private function actualizarQREvento($eventoId, $nombreArchivo) {
         try {
-            // Obtener ruta del QR
-            $stmt = $this->pdo->prepare("SELECT codigo_qr FROM persona WHERE id_user = ?");
-            $stmt->execute([$persona_id]);
-            $persona = $stmt->fetch();
+            // Verificar si ya existe registro
+            $stmt = $this->pdo->prepare("SELECT * FROM qr_evento WHERE id_evento = ?");
+            $stmt->execute([$eventoId]);
+            $existe = $stmt->fetch();
             
-            if ($persona && $persona['codigo_qr']) {
-                // Eliminar archivo físico
-                if (file_exists($persona['codigo_qr'])) {
-                    unlink($persona['codigo_qr']);
-                }
-                
-                // Actualizar base de datos
-                $stmt = $this->pdo->prepare("UPDATE persona SET codigo_qr = NULL WHERE id_user = ?");
-                $stmt->execute([$persona_id]);
-                
-                return [
-                    'success' => true,
-                    'mensaje' => 'QR eliminado exitosamente'
-                ];
+            if ($existe) {
+                // Actualizar registro existente
+                $stmt = $this->pdo->prepare("
+                    UPDATE qr_evento 
+                    SET ruta_qr = ?, fecha_generacion = NOW(), estado_qr = 'ACTIVO'
+                    WHERE id_evento = ?
+                ");
+                $stmt->execute([$nombreArchivo, $eventoId]);
             } else {
-                return [
-                    'success' => false,
-                    'mensaje' => 'La persona no tiene QR asignado'
-                ];
+                // Crear nuevo registro
+                $stmt = $this->pdo->prepare("
+                    INSERT INTO qr_evento (id_evento, ruta_qr, fecha_generacion, estado_qr)
+                    VALUES (?, ?, NOW(), 'ACTIVO')
+                ");
+                $stmt->execute([$eventoId, $nombreArchivo]);
             }
-            
         } catch (Exception $e) {
-            error_log("Error eliminando QR de persona: " . $e->getMessage());
-            return [
-                'success' => false,
-                'mensaje' => 'Error al eliminar QR: ' . $e->getMessage()
-            ];
+            error_log("Error actualizando QR evento: " . $e->getMessage());
         }
     }
     
     /**
-     * Obtiene estadísticas de QR
+     * Obtener lista de QR generados
      */
-    public function getEstadisticasQR() {
+    public function obtenerQRGenerados($tipo = 'personas') {
         try {
-            $stats = [];
+            $directorio = $this->uploadPath . $tipo . '/';
+            $archivos = [];
             
-            // Total de personas con QR
-            $stmt = $this->pdo->query("SELECT COUNT(*) as total FROM persona WHERE codigo_qr IS NOT NULL");
-            $stats['personas_con_qr'] = $stmt->fetch()['total'];
+            if (is_dir($directorio)) {
+                $files = scandir($directorio);
+                foreach ($files as $file) {
+                    if ($file !== '.' && $file !== '..' && pathinfo($file, PATHINFO_EXTENSION) === 'png') {
+                        $rutaCompleta = $directorio . $file;
+                        $archivos[] = [
+                            'nombre' => $file,
+                            'ruta' => $rutaCompleta,
+                            'tamaño' => filesize($rutaCompleta),
+                            'fecha' => date('Y-m-d H:i:s', filemtime($rutaCompleta))
+                        ];
+                    }
+                }
+            }
             
-            // Total de eventos con QR
-            $stmt = $this->pdo->query("SELECT COUNT(*) as total FROM evento WHERE qr IS NOT NULL");
-            $stats['eventos_con_qr'] = $stmt->fetch()['total'];
-            
-            // Total de estudiantes
-            $stmt = $this->pdo->query("SELECT COUNT(*) as total FROM persona WHERE tipo_persona = 'EST'");
-            $stats['total_estudiantes'] = $stmt->fetch()['total'];
-            
-            // Total de eventos
-            $stmt = $this->pdo->query("SELECT COUNT(*) as total FROM evento");
-            $stats['total_eventos'] = $stmt->fetch()['total'];
-            
-            return $stats;
-            
+            return $archivos;
         } catch (Exception $e) {
-            error_log("Error obteniendo estadísticas QR: " . $e->getMessage());
             return [];
         }
     }
+    
+    /**
+     * Eliminar QR específico
+     */
+    public function eliminarQR($tipo, $nombreArchivo) {
+        try {
+            $rutaCompleta = $this->uploadPath . $tipo . '/' . $nombreArchivo;
+            
+            if (file_exists($rutaCompleta)) {
+                if (unlink($rutaCompleta)) {
+                    // Actualizar base de datos
+                    if ($tipo === 'personas') {
+                        $stmt = $this->pdo->prepare("UPDATE qr_persona SET estado_qr = 'ELIMINADO' WHERE ruta_qr = ?");
+                    } else {
+                        $stmt = $this->pdo->prepare("UPDATE qr_evento SET estado_qr = 'ELIMINADO' WHERE ruta_qr = ?");
+                    }
+                    $stmt->execute([$nombreArchivo]);
+                    
+                    return ['success' => true, 'message' => 'QR eliminado exitosamente'];
+                } else {
+                    return ['success' => false, 'message' => 'Error al eliminar archivo'];
+                }
+            } else {
+                return ['success' => false, 'message' => 'Archivo no encontrado'];
+            }
+        } catch (Exception $e) {
+            return ['success' => false, 'message' => 'Error: ' . $e->getMessage()];
+        }
+    }
+    
+    /**
+     * Obtener estadísticas de QR
+     */
+    public function obtenerEstadisticas() {
+        try {
+            $stats = [];
+            
+            // Contar QR de personas
+            $stmt = $this->pdo->prepare("SELECT COUNT(*) as total FROM qr_persona WHERE estado_qr = 'ACTIVO'");
+            $stmt->execute();
+            $stats['personas'] = $stmt->fetch()['total'];
+            
+            // Contar QR de eventos
+            $stmt = $this->pdo->prepare("SELECT COUNT(*) as total FROM qr_evento WHERE estado_qr = 'ACTIVO'");
+            $stmt->execute();
+            $stats['eventos'] = $stmt->fetch()['total'];
+            
+            // Contar por tipo de persona
+            $stmt = $this->pdo->prepare("
+                SELECT p.tipo_persona, COUNT(*) as total
+                FROM qr_persona qp
+                JOIN persona p ON qp.id_user = p.id_user
+                WHERE qp.estado_qr = 'ACTIVO'
+                GROUP BY p.tipo_persona
+            ");
+            $stmt->execute();
+            $stats['por_tipo'] = $stmt->fetchAll();
+            
+            return $stats;
+        } catch (Exception $e) {
+            return ['error' => $e->getMessage()];
+        }
+    }
 }
-?> 
+?>
