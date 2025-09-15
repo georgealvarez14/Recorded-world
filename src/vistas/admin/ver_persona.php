@@ -1,511 +1,526 @@
+<?php
+// Verificar que el usuario es administrador
+if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+    header('Location: index.php?accion=login');
+    exit;
+}
+?>
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ver Persona - Administrador</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
+        :root {
+            --primary-color: #2c3e50;
+            --secondary-color: #3498db;
+            --success-color: #27ae60;
+            --warning-color: #f39c12;
+            --danger-color: #e74c3c;
+            --info-color: #17a2b8;
+        }
+
         body {
-            background-color: #f8f9fa;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
         }
 
-        .main-header {
-            background: #343a40;
-            color: white;
-            padding: 20px 0;
-            margin-bottom: 30px;
+        .navbar {
+            background: rgba(44, 62, 80, 0.95) !important;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 2px 20px rgba(0,0,0,0.1);
         }
 
-        .card {
-            border: none;
-            border-radius: 8px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-            margin-bottom: 20px;
+        .main-container {
+            margin-top: 2rem;
         }
 
-        .card-header {
-            background: #495057;
-            color: white;
-            border-radius: 8px 8px 0 0 !important;
-            padding: 15px 20px;
-            font-weight: 500;
+        .page-header {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
         }
 
-        .info-row {
-            padding: 12px 0;
-            border-bottom: 1px solid #e9ecef;
+        .info-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
         }
 
-        .info-row:last-child {
-            border-bottom: none;
-        }
-
-        .info-label {
-            font-weight: 600;
-            color: #495057;
-            min-width: 150px;
-        }
-
-        .info-value {
-            color: #6c757d;
-        }
-
-        .badge-custom {
-            padding: 8px 12px;
-            border-radius: 6px;
-            font-weight: 500;
-        }
-
-        .profile-photo {
+        .avatar-large {
             width: 120px;
             height: 120px;
             border-radius: 50%;
             object-fit: cover;
-            border: 4px solid #dee2e6;
+            border: 4px solid var(--secondary-color);
         }
 
-        .photo-placeholder {
+        .avatar-placeholder-large {
             width: 120px;
             height: 120px;
             border-radius: 50%;
-            background: #6c757d;
+            background: var(--secondary-color);
             display: flex;
             align-items: center;
             justify-content: center;
             color: white;
             font-size: 3rem;
-            border: 4px solid #dee2e6;
+            border: 4px solid var(--secondary-color);
         }
 
-        .qr-code {
-            max-width: 150px;
-            border: 2px solid #dee2e6;
-            border-radius: 8px;
+        .info-item {
+            padding: 1rem 0;
+            border-bottom: 1px solid #eee;
         }
 
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 15px;
-            margin: 15px 0;
+        .info-item:last-child {
+            border-bottom: none;
         }
 
-        .stat-item {
-            text-align: center;
-            padding: 20px;
-            background: #f8f9fa;
-            border-radius: 8px;
-            border: 1px solid #dee2e6;
+        .info-label {
+            font-weight: 600;
+            color: var(--primary-color);
+            margin-bottom: 0.5rem;
         }
 
-        .stat-number {
-            font-size: 2rem;
-            font-weight: bold;
-            color: #495057;
-        }
-
-        .stat-label {
-            font-size: 0.9rem;
+        .info-value {
             color: #6c757d;
-            margin-top: 5px;
+            font-size: 1.1rem;
         }
 
-        .table-responsive {
-            border-radius: 8px;
-            overflow: hidden;
+        .badge {
+            font-size: 0.9rem;
+            padding: 0.5rem 1rem;
         }
 
-        .btn-action {
-            padding: 8px 16px;
-            border-radius: 6px;
-            font-weight: 500;
-            text-decoration: none;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
+        .qr-section {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            text-align: center;
         }
 
-        .section-divider {
-            border-top: 2px solid #dee2e6;
-            margin: 30px 0;
+        .qr-image {
+            max-width: 200px;
+            max-height: 200px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            margin: 1rem 0;
+        }
+
+        .action-buttons {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
         }
     </style>
 </head>
 <body>
-    <!-- Header -->
-    <div class="main-header">
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
         <div class="container">
-            <div class="d-flex justify-content-between align-items-center">
-                <h1><i class="fas fa-user me-2"></i>Detalles de Persona</h1>
-                <div>
-                    <a href="index.php?accion=crud_personas" class="btn btn-outline-light btn-sm">
-                        <i class="fas fa-arrow-left me-1"></i>Volver
-                    </a>
-                    <a href="index.php?accion=inicio" class="btn btn-outline-light btn-sm ms-2">
-                        <i class="fas fa-home me-1"></i>Dashboard
+            <a class="navbar-brand" href="index.php">
+                <i class="fas fa-crown me-2"></i>Sistema de Eventos - ADMIN
+            </a>
+            
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="index.php?accion=inicio">
+                    <i class="fas fa-home me-2"></i>Dashboard
+                </a>
+                <span class="navbar-text me-3">
+                    <i class="fas fa-user-shield me-2"></i>
+                    <?php echo htmlspecialchars($_SESSION['usuario_nombre']); ?>
+                </span>
+                <a class="nav-link" href="index.php?accion=logout">
+                    <i class="fas fa-sign-out-alt me-2"></i>Cerrar Sesión
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container main-container">
+        <!-- Mensajes -->
+        <?php if (isset($_SESSION['mensaje_exito'])): ?>
+            <div class="alert alert-success alert-dismissible fade show" role="alert">
+                <i class="fas fa-check-circle me-2"></i><?php echo $_SESSION['mensaje_exito']; ?>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            <?php unset($_SESSION['mensaje_exito']); ?>
+        <?php endif; ?>
+
+        <?php if (isset($_SESSION['mensaje_error'])): ?>
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                <i class="fas fa-exclamation-triangle me-2"></i><?php echo $_SESSION['mensaje_error']; ?>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            <?php unset($_SESSION['mensaje_error']); ?>
+        <?php endif; ?>
+
+        <!-- Header de la página -->
+        <div class="page-header">
+            <div class="row align-items-center">
+                <div class="col-md-8">
+                    <h1 class="mb-2">
+                        <i class="fas fa-user me-3"></i>Detalles de Persona
+                    </h1>
+                    <p class="text-muted mb-0">Información completa de la persona</p>
+                </div>
+                <div class="col-md-4 text-end">
+                    <a href="index.php?accion=crud_personas" class="btn btn-secondary btn-lg">
+                        <i class="fas fa-arrow-left me-2"></i>Volver a Lista
                     </a>
                 </div>
             </div>
         </div>
-    </div>
 
-    <div class="container">
-        <!-- Información Principal -->
         <div class="row">
-            <div class="col-lg-8">
-                <div class="card">
-                    <div class="card-header">
-                        <i class="fas fa-user-circle me-2"></i>Información Personal
-                    </div>
-                    <div class="card-body">
-                        <div class="row">
-                            <div class="col-md-8">
-                                <div class="info-row d-flex">
-                                    <span class="info-label">ID:</span>
-                                    <span class="info-value"><?php echo $persona['id_user']; ?></span>
+            <!-- Información Principal -->
+            <div class="col-md-8">
+                <div class="info-card">
+                    <div class="row">
+                        <div class="col-md-4 text-center">
+                            <?php if (isset($persona['foto_persona']) && $persona['foto_persona']): ?>
+                                <img src="<?php echo $persona['foto_persona']; ?>" 
+                                     alt="Foto" class="avatar-large">
+                            <?php else: ?>
+                                <div class="avatar-placeholder-large">
+                                    <i class="fas fa-user"></i>
                                 </div>
-                                <div class="info-row d-flex">
-                                    <span class="info-label">Nombre Completo:</span>
-                                    <span class="info-value"><?php echo htmlspecialchars($persona['nom_user']); ?></span>
-                                </div>
-                                <div class="info-row d-flex">
-                                    <span class="info-label">Email:</span>
-                                    <span class="info-value"><?php echo htmlspecialchars($persona['correo_user']); ?></span>
-                                </div>
-                                <div class="info-row d-flex">
-                                    <span class="info-label">Teléfono:</span>
-                                    <span class="info-value"><?php echo $persona['telef_user'] ? $persona['telef_user'] : 'No registrado'; ?></span>
-                                </div>
-                                <div class="info-row d-flex">
-                                    <span class="info-label">Tipo de Persona:</span>
-                                    <span class="info-value">
-                                        <?php 
-                                        $tipo_badges = [
-                                            'ADM' => '<span class="badge-custom bg-danger">Administrador</span>',
-                                            'DOC' => '<span class="badge-custom bg-primary">Docente</span>',
-                                            'EST' => '<span class="badge-custom bg-success">Estudiante</span>',
-                                            'ACU' => '<span class="badge-custom bg-warning text-dark">Acudiente</span>'
-                                        ];
-                                        echo $tipo_badges[$persona['tipo_persona']] ?? $persona['tipo_persona'];
-                                        ?>
-                                    </span>
-                                </div>
-                                <div class="info-row d-flex">
-                                    <span class="info-label">Ciudad:</span>
-                                    <span class="info-value">
-                                        <?php 
-                                        if ($persona['ciudad']) {
-                                            $stmt = $pdo->prepare("SELECT descripcion FROM ciudad WHERE cod_ciudad = ?");
-                                            $stmt->execute([$persona['ciudad']]);
-                                            $ciudad = $stmt->fetch();
-                                            echo $ciudad ? $ciudad['descripcion'] : $persona['ciudad'];
-                                        } else {
-                                            echo 'No registrada';
-                                        }
-                                        ?>
-                                    </span>
-                                </div>
-                                <?php if ($persona['tipo_persona'] === 'EST'): ?>
-                                <div class="info-row d-flex">
-                                    <span class="info-label">Grado:</span>
-                                    <span class="info-value">
-                                        <?php 
-                                        if ($persona['cod_grado']) {
-                                            $stmt = $pdo->prepare("SELECT descripcion FROM grado WHERE cod_grado = ?");
-                                            $stmt->execute([$persona['cod_grado']]);
-                                            $grado = $stmt->fetch();
-                                            echo $grado ? $grado['descripcion'] : $persona['cod_grado'];
-                                        } else {
-                                            echo 'No asignado';
-                                        }
-                                        ?>
-                                    </span>
-                                </div>
-                                <div class="info-row d-flex">
-                                    <span class="info-label">Grupo:</span>
-                                    <span class="info-value"><?php echo $persona['grupo'] ? $persona['grupo'] : 'No asignado'; ?></span>
-                                </div>
-                                <?php endif; ?>
-                                <div class="info-row d-flex">
-                                    <span class="info-label">Fecha de Creación:</span>
-                                    <span class="info-value"><?php echo $persona['fecha_creacion'] ? date('d/m/Y H:i', strtotime($persona['fecha_creacion'])) : 'No registrada'; ?></span>
-                                </div>
-                                <div class="info-row d-flex">
-                                    <span class="info-label">Última Edición:</span>
-                                    <span class="info-value"><?php echo $persona['fecha_edicion'] ? date('d/m/Y H:i', strtotime($persona['fecha_edicion'])) : 'No registrada'; ?></span>
-                                </div>
-                            </div>
-                            <div class="col-md-4 text-center">
-                                <?php if (isset($persona['foto_persona']) && $persona['foto_persona']): ?>
-                                    <img src="<?php echo $persona['foto_persona']; ?>" alt="Foto de perfil" class="profile-photo">
-                                <?php else: ?>
-                                    <div class="photo-placeholder">
-                                        <i class="fas fa-user"></i>
-                                    </div>
-                                <?php endif; ?>
-                                
-                                <?php if (isset($persona['codigo_qr']) && $persona['codigo_qr']): ?>
-                                    <div class="mt-3">
-                                        <img src="<?php echo $persona['codigo_qr']; ?>" alt="Código QR" class="qr-code">
-                                        <p class="text-muted mt-2 small">Código QR</p>
-                                    </div>
-                                <?php endif; ?>
+                            <?php endif; ?>
+                            
+                            <div class="mt-3">
+                                <?php
+                                $tipo_colors = [
+                                    'ADM' => 'danger',
+                                    'DOC' => 'info',
+                                    'EST' => 'success',
+                                    'ACU' => 'warning'
+                                ];
+                                $tipo_labels = [
+                                    'ADM' => 'Administrador',
+                                    'DOC' => 'Docente',
+                                    'EST' => 'Estudiante',
+                                    'ACU' => 'Acudiente'
+                                ];
+                                $tipo_color = $tipo_colors[$persona['tipo_persona']] ?? 'secondary';
+                                $tipo_label = $tipo_labels[$persona['tipo_persona']] ?? $persona['tipo_persona'];
+                                ?>
+                                <span class="badge bg-<?php echo $tipo_color; ?> fs-6">
+                                    <?php echo $tipo_label; ?>
+                                </span>
                             </div>
                         </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-lg-4">
-                <!-- Estadísticas -->
-                <div class="card">
-                    <div class="card-header">
-                        <i class="fas fa-chart-bar me-2"></i>Estadísticas
-                    </div>
-                    <div class="card-body">
-                        <div class="stats-grid">
-                            <?php
-                            // Eventos participados
-                            $stmt = $pdo->prepare("SELECT COUNT(*) as total FROM participante WHERE id_user = ?");
-                            $stmt->execute([$persona['id_user']]);
-                            $eventos_participados = $stmt->fetch()['total'];
-                            ?>
-                            <div class="stat-item">
-                                <div class="stat-number text-primary"><?php echo $eventos_participados; ?></div>
-                                <div class="stat-label">Eventos Participados</div>
+                        
+                        <div class="col-md-8">
+                            <h2 class="mb-4"><?php echo htmlspecialchars($persona['nom_user']); ?></h2>
+                            
+                            <div class="info-item">
+                                <div class="info-label">
+                                    <i class="fas fa-id-card me-2"></i>ID de Usuario
+                                </div>
+                                <div class="info-value"><?php echo $persona['id_user']; ?></div>
                             </div>
-
-                            <?php
-                            // Eventos asistidos
-                            $stmt = $pdo->prepare("SELECT COUNT(*) as total FROM registro_participante WHERE id_user = ?");
-                            $stmt->execute([$persona['id_user']]);
-                            $eventos_asistidos = $stmt->fetch()['total'];
-                            ?>
-                            <div class="stat-item">
-                                <div class="stat-number text-success"><?php echo $eventos_asistidos; ?></div>
-                                <div class="stat-label">Eventos Asistidos</div>
+                            
+                            <div class="info-item">
+                                <div class="info-label">
+                                    <i class="fas fa-envelope me-2"></i>Email
+                                </div>
+                                <div class="info-value"><?php echo htmlspecialchars($persona['correo_user']); ?></div>
                             </div>
-
-                            <?php if ($persona['tipo_persona'] === 'EST'): ?>
-                            <?php
-                            // Entradas a la institución
-                            $stmt = $pdo->prepare("SELECT COUNT(*) as total FROM entrada_institucion WHERE id_user = ?");
-                            $stmt->execute([$persona['id_user']]);
-                            $entradas_institucion = $stmt->fetch()['total'];
-                            ?>
-                            <div class="stat-item">
-                                <div class="stat-number text-info"><?php echo $entradas_institucion; ?></div>
-                                <div class="stat-label">Entradas Registradas</div>
+                            
+                            <?php if ($persona['telef_user']): ?>
+                            <div class="info-item">
+                                <div class="info-label">
+                                    <i class="fas fa-phone me-2"></i>Teléfono
+                                </div>
+                                <div class="info-value"><?php echo $persona['telef_user']; ?></div>
                             </div>
-
-                            <?php
-                            // Tardanzas
-                            $stmt = $pdo->prepare("SELECT COUNT(*) as total FROM entrada_institucion WHERE id_user = ? AND tipo_entrada = 'tardanza'");
-                            $stmt->execute([$persona['id_user']]);
-                            $tardanzas = $stmt->fetch()['total'];
-                            ?>
-                            <div class="stat-item">
-                                <div class="stat-number text-warning"><?php echo $tardanzas; ?></div>
-                                <div class="stat-label">Tardanzas</div>
+                            <?php endif; ?>
+                            
+                            <?php if ($persona['nombre_ciudad']): ?>
+                            <div class="info-item">
+                                <div class="info-label">
+                                    <i class="fas fa-map-marker-alt me-2"></i>Ciudad
+                                </div>
+                                <div class="info-value"><?php echo htmlspecialchars($persona['nombre_ciudad']); ?></div>
+                            </div>
+                            <?php endif; ?>
+                            
+                            <?php if ($persona['nombre_grado']): ?>
+                            <div class="info-item">
+                                <div class="info-label">
+                                    <i class="fas fa-graduation-cap me-2"></i>Grado
+                                </div>
+                                <div class="info-value"><?php echo htmlspecialchars($persona['nombre_grado']); ?></div>
+                            </div>
+                            <?php endif; ?>
+                            
+                            <?php if ($persona['grupo']): ?>
+                            <div class="info-item">
+                                <div class="info-label">
+                                    <i class="fas fa-users me-2"></i>Grupo
+                                </div>
+                                <div class="info-value"><?php echo $persona['grupo']; ?></div>
+                            </div>
+                            <?php endif; ?>
+                            
+                            <?php if ($persona['grupo_asignado']): ?>
+                            <div class="info-item">
+                                <div class="info-label">
+                                    <i class="fas fa-user-tag me-2"></i>Grupo Asignado
+                                </div>
+                                <div class="info-value"><?php echo htmlspecialchars($persona['grupo_asignado']); ?></div>
+                            </div>
+                            <?php endif; ?>
+                            
+                            <?php if ($persona['fecha_creacion']): ?>
+                            <div class="info-item">
+                                <div class="info-label">
+                                    <i class="fas fa-calendar-plus me-2"></i>Fecha de Registro
+                                </div>
+                                <div class="info-value"><?php echo date('d/m/Y H:i', strtotime($persona['fecha_creacion'])); ?></div>
+                            </div>
+                            <?php endif; ?>
+                            
+                            <?php if ($persona['fecha_edicion']): ?>
+                            <div class="info-item">
+                                <div class="info-label">
+                                    <i class="fas fa-calendar-edit me-2"></i>Última Edición
+                                </div>
+                                <div class="info-value"><?php echo date('d/m/Y H:i', strtotime($persona['fecha_edicion'])); ?></div>
                             </div>
                             <?php endif; ?>
                         </div>
                     </div>
                 </div>
 
-                <!-- Acciones Rápidas -->
-                <div class="card">
-                    <div class="card-header">
-                        <i class="fas fa-tools me-2"></i>Acciones
-                    </div>
-                    <div class="card-body">
-                        <div class="d-grid gap-2">
-                            <a href="index.php?accion=editar_persona_admin&id=<?php echo $persona['id_user']; ?>" 
-                               class="btn btn-primary btn-action">
-                                <i class="fas fa-edit"></i>Editar Persona
-                            </a>
-                            <?php if ($persona['tipo_persona'] === 'EST' && !isset($persona['codigo_qr'])): ?>
-                            <a href="index.php?accion=generar_qr_estudiante&id=<?php echo $persona['id_user']; ?>" 
-                               class="btn btn-success btn-action">
-                                <i class="fas fa-qrcode"></i>Generar QR
-                            </a>
-                            <?php endif; ?>
-                            <button type="button" class="btn btn-danger btn-action" 
-                                    onclick="confirmarEliminar(<?php echo $persona['id_user']; ?>, '<?php echo htmlspecialchars($persona['nom_user']); ?>')">
-                                <i class="fas fa-trash"></i>Eliminar Persona
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <?php if ($persona['tipo_persona'] === 'EST'): ?>
-        <!-- Información del Acudiente -->
-        <div class="card">
-            <div class="card-header">
-                <i class="fas fa-user-friends me-2"></i>Información del Acudiente
-            </div>
-            <div class="card-body">
-                <div class="row">
-                    <div class="col-md-6">
-                        <div class="info-row d-flex">
-                            <span class="info-label">Nombre del Acudiente:</span>
-                            <span class="info-value"><?php echo htmlspecialchars($persona['nom_acudiente'] ?? 'No registrado'); ?></span>
-                        </div>
-                        <div class="info-row d-flex">
-                            <span class="info-label">CC del Acudiente:</span>
-                            <span class="info-value"><?php echo $persona['cc_acudiente'] ?? 'No registrado'; ?></span>
-                        </div>
-                        <div class="info-row d-flex">
-                            <span class="info-label">Email del Acudiente:</span>
-                            <span class="info-value"><?php echo htmlspecialchars($persona['correo_acudiente'] ?? 'No registrado'); ?></span>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="info-row d-flex">
-                            <span class="info-label">Teléfono Principal:</span>
-                            <span class="info-value"><?php echo $persona['telef_acudiente'] ?? 'No registrado'; ?></span>
-                        </div>
-                        <div class="info-row d-flex">
-                            <span class="info-label">Teléfono Secundario:</span>
-                            <span class="info-value"><?php echo $persona['telef_acudiente_dos'] ?? 'No registrado'; ?></span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <?php endif; ?>
-
-        <!-- Historial de Entradas a la Institución -->
-        <?php if ($persona['tipo_persona'] === 'EST'): ?>
-        <div class="card">
-            <div class="card-header">
-                <i class="fas fa-door-open me-2"></i>Historial de Entradas a la Institución
-            </div>
-            <div class="card-body">
-                <?php
-                $stmt = $pdo->prepare("
-                    SELECT * FROM entrada_institucion 
-                    WHERE id_user = ? 
-                    ORDER BY fecha_entrada DESC, hora_entrada DESC 
-                    LIMIT 10
-                ");
-                $stmt->execute([$persona['id_user']]);
-                $entradas = $stmt->fetchAll();
-                
-                if (empty($entradas)) {
-                    echo '<p class="text-muted text-center">No hay registros de entrada aún.</p>';
-                } else {
-                    echo '<div class="table-responsive">';
-                    echo '<table class="table table-striped">';
-                    echo '<thead><tr><th>Fecha</th><th>Hora</th><th>Jornada</th><th>Tipo</th><th>Observaciones</th></tr></thead>';
-                    echo '<tbody>';
-                    foreach ($entradas as $entrada) {
-                        $tipo_badge = [
-                            'normal' => '<span class="badge bg-success">A tiempo</span>',
-                            'tardanza' => '<span class="badge bg-warning text-dark">Tardanza</span>',
-                            'ausente' => '<span class="badge bg-danger">Ausente</span>'
-                        ];
-                        echo '<tr>';
-                        echo '<td>' . date('d/m/Y', strtotime($entrada['fecha_entrada'])) . '</td>';
-                        echo '<td>' . $entrada['hora_entrada'] . '</td>';
-                        echo '<td>' . ucfirst($entrada['jornada']) . '</td>';
-                        echo '<td>' . $tipo_badge[$entrada['tipo_entrada']] . '</td>';
-                        echo '<td>' . ($entrada['observaciones'] ?? '-') . '</td>';
-                        echo '</tr>';
-                    }
-                    echo '</tbody></table></div>';
-                }
-                ?>
-            </div>
-        </div>
-        <?php endif; ?>
-
-        <!-- Eventos Participados -->
-        <div class="card">
-            <div class="card-header">
-                <i class="fas fa-calendar-alt me-2"></i>Eventos Participados
-            </div>
-            <div class="card-body">
-                <?php
-                try {
-                    // Consulta simplificada para eventos participados
-                    $stmt = $pdo->prepare("
-                        SELECT e.cod_evento, e.nom_evento, e.descripcion, e.fecha_inicio, e.hora, e.ubicacion, e.materia,
-                               rp.fecha_llegada
-                        FROM evento e 
-                        INNER JOIN participante p ON e.cod_evento = p.cod_evento 
-                        LEFT JOIN registro_participante rp ON e.cod_evento = rp.cod_evento AND p.id_user = rp.id_user
-                        WHERE p.id_user = ?
-                        ORDER BY e.fecha_inicio DESC
-                    ");
-                    $stmt->execute([$persona['id_user']]);
-                    $eventos = $stmt->fetchAll();
+                <!-- Información del Acudiente (solo para estudiantes) -->
+                <?php if ($persona['tipo_persona'] === 'EST'): ?>
+                <div class="info-card">
+                    <h4 class="mb-3">
+                        <i class="fas fa-user-friends me-2"></i>Información del Acudiente
+                    </h4>
                     
-                    if (empty($eventos)) {
-                        echo '<p class="text-muted text-center">No ha participado en ningún evento aún.</p>';
-                    } else {
-                        echo '<div class="table-responsive">';
-                        echo '<table class="table table-striped">';
-                        echo '<thead><tr><th>Evento</th><th>Fecha</th><th>Hora</th><th>Ubicación</th><th>Asistencia</th><th>Materia</th></tr></thead>';
-                        echo '<tbody>';
-                        foreach ($eventos as $evento) {
-                            $asistencia = $evento['fecha_llegada'] ? 
-                                '<span class="badge bg-success">✅ Asistió</span>' : 
-                                '<span class="badge bg-secondary">❌ No asistió</span>';
-                            
-                            // Obtener nombre de la materia si existe
-                            $materia_nombre = 'N/A';
-                            if ($evento['materia']) {
-                                $stmt_materia = $pdo->prepare("SELECT descripcion FROM materias WHERE cod_categoria = ?");
-                                $stmt_materia->execute([$evento['materia']]);
-                                $materia = $stmt_materia->fetch();
-                                if ($materia) {
-                                    $materia_nombre = $materia['descripcion'];
-                                }
-                            }
-                            
-                            echo '<tr>';
-                            echo '<td><strong>' . htmlspecialchars($evento['nom_evento']) . '</strong><br>';
-                            echo '<small class="text-muted">' . htmlspecialchars($evento['descripcion']) . '</small></td>';
-                            echo '<td>' . date('d/m/Y', strtotime($evento['fecha_inicio'])) . '</td>';
-                            echo '<td>' . $evento['hora'] . '</td>';
-                            echo '<td>' . htmlspecialchars($evento['ubicacion']) . '</td>';
-                            echo '<td>' . $asistencia . '</td>';
-                            echo '<td>' . $materia_nombre . '</td>';
-                            echo '</tr>';
-                        }
-                        echo '</tbody></table></div>';
-                    }
-                } catch (Exception $e) {
-                    echo '<p class="text-muted text-center">Error al cargar eventos: ' . $e->getMessage() . '</p>';
-                }
-                ?>
-            </div>
-        </div>
+                    <?php if (isset($persona['nom_acudiente']) && $persona['nom_acudiente']): ?>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="info-item">
+                                <div class="info-label">
+                                    <i class="fas fa-user me-2"></i>Nombre del Acudiente
+                                </div>
+                                <div class="info-value"><?php echo htmlspecialchars($persona['nom_acudiente']); ?></div>
+                            </div>
+                        </div>
+                        
+                        <?php if ($persona['cc_acudiente']): ?>
+                        <div class="col-md-6">
+                            <div class="info-item">
+                                <div class="info-label">
+                                    <i class="fas fa-id-card me-2"></i>Cédula del Acudiente
+                                </div>
+                                <div class="info-value"><?php echo $persona['cc_acudiente']; ?></div>
+                            </div>
+                        </div>
+                        <?php endif; ?>
+                        
+                        <?php if ($persona['correo_acudiente']): ?>
+                        <div class="col-md-6">
+                            <div class="info-item">
+                                <div class="info-label">
+                                    <i class="fas fa-envelope me-2"></i>Email del Acudiente
+                                </div>
+                                <div class="info-value"><?php echo htmlspecialchars($persona['correo_acudiente']); ?></div>
+                            </div>
+                        </div>
+                        <?php endif; ?>
+                        
+                        <?php if ($persona['telef_acudiente']): ?>
+                        <div class="col-md-6">
+                            <div class="info-item">
+                                <div class="info-label">
+                                    <i class="fas fa-phone me-2"></i>Teléfono del Acudiente
+                                </div>
+                                <div class="info-value"><?php echo $persona['telef_acudiente']; ?></div>
+                            </div>
+                        </div>
+                        <?php endif; ?>
+                        
+                        <?php if ($persona['telef_acudiente_dos']): ?>
+                        <div class="col-md-6">
+                            <div class="info-item">
+                                <div class="info-label">
+                                    <i class="fas fa-phone-alt me-2"></i>Teléfono Alternativo
+                                </div>
+                                <div class="info-value"><?php echo $persona['telef_acudiente_dos']; ?></div>
+                            </div>
+                        </div>
+                        <?php endif; ?>
+                    </div>
+                    <?php else: ?>
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>No hay información del acudiente registrada.
+                    </div>
+                    <?php endif; ?>
+                </div>
+                <?php endif; ?>
 
-        <!-- Botones de Acción -->
-        <div class="text-center mt-4 mb-4">
-            <a href="index.php?accion=editar_persona_admin&id=<?php echo $persona['id_user']; ?>" class="btn btn-primary btn-lg me-3">
-                <i class="fas fa-edit me-2"></i>Editar Persona
-            </a>
-            <a href="index.php?accion=crud_personas" class="btn btn-secondary btn-lg">
-                <i class="fas fa-arrow-left me-2"></i>Volver al Listado
-            </a>
+                <!-- Información Adicional -->
+                <div class="info-card">
+                    <h4 class="mb-3">
+                        <i class="fas fa-info-circle me-2"></i>Información Adicional
+                    </h4>
+                    
+                    <div class="row">
+                        <?php if ($persona['foto_persona']): ?>
+                        <div class="col-md-6">
+                            <div class="info-item">
+                                <div class="info-label">
+                                    <i class="fas fa-image me-2"></i>Foto de Perfil
+                                </div>
+                                <div class="info-value">
+                                    <a href="<?php echo $persona['foto_persona']; ?>" target="_blank" class="btn btn-sm btn-outline-primary">
+                                        <i class="fas fa-external-link-alt me-1"></i>Ver Foto
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                        <?php endif; ?>
+                        
+                        <div class="col-md-6">
+                            <div class="info-item">
+                                <div class="info-label">
+                                    <i class="fas fa-key me-2"></i>Estado de Contraseña
+                                </div>
+                                <div class="info-value">
+                                    <?php if ($persona['contrasena_user']): ?>
+                                        <span class="badge bg-success">
+                                            <i class="fas fa-check me-1"></i>Configurada
+                                        </span>
+                                    <?php else: ?>
+                                        <span class="badge bg-warning">
+                                            <i class="fas fa-exclamation-triangle me-1"></i>Sin configurar
+                                        </span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <?php if ($persona['codigo_qr']): ?>
+                        <div class="col-md-6">
+                            <div class="info-item">
+                                <div class="info-label">
+                                    <i class="fas fa-qrcode me-2"></i>Estado del QR
+                                </div>
+                                <div class="info-value">
+                                    <?php if (file_exists($persona['codigo_qr'])): ?>
+                                        <span class="badge bg-success">
+                                            <i class="fas fa-check me-1"></i>Generado
+                                        </span>
+                                    <?php else: ?>
+                                        <span class="badge bg-danger">
+                                            <i class="fas fa-times me-1"></i>Archivo no encontrado
+                                        </span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
+                        <?php endif; ?>
+                        
+                        <div class="col-md-6">
+                            <div class="info-item">
+                                <div class="info-label">
+                                    <i class="fas fa-database me-2"></i>Registro en BD
+                                </div>
+                                <div class="info-value">
+                                    <span class="badge bg-info">
+                                        <i class="fas fa-check me-1"></i>Activo
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel Lateral -->
+            <div class="col-md-4">
+                <!-- QR Code -->
+                <div class="qr-section">
+                    <h5 class="mb-3">
+                        <i class="fas fa-qrcode me-2"></i>Código QR
+                    </h5>
+                    
+                    <?php if (isset($persona['codigo_qr']) && $persona['codigo_qr'] && file_exists($persona['codigo_qr'])): ?>
+                        <img src="<?php echo $persona['codigo_qr']; ?>" 
+                             alt="QR Code" class="qr-image">
+                        <p class="text-success mt-2">
+                            <i class="fas fa-check-circle me-1"></i>QR Generado
+                        </p>
+                        <a href="<?php echo $persona['codigo_qr']; ?>" 
+                           class="btn btn-success btn-sm" target="_blank">
+                            <i class="fas fa-external-link-alt me-1"></i>Ver QR
+                        </a>
+                    <?php else: ?>
+                        <div class="text-muted">
+                            <i class="fas fa-qrcode fa-3x mb-3"></i>
+                            <p>No hay QR generado</p>
+                        </div>
+                        <a href="index.php?accion=generar_qr_persona&id=<?php echo $persona['id_user']; ?>" 
+                           class="btn btn-primary">
+                            <i class="fas fa-plus me-1"></i>Generar QR
+                        </a>
+                    <?php endif; ?>
+                </div>
+
+                <!-- Acciones -->
+                <div class="action-buttons">
+                    <h5 class="mb-3">
+                        <i class="fas fa-cogs me-2"></i>Acciones
+                    </h5>
+                    
+                    <div class="d-grid gap-2">
+                        <a href="index.php?accion=editar_persona_admin&id=<?php echo $persona['id_user']; ?>" 
+                           class="btn btn-warning">
+                            <i class="fas fa-edit me-2"></i>Editar Persona
+                        </a>
+                        
+                        <?php if (isset($persona['codigo_qr']) && $persona['codigo_qr']): ?>
+                        <a href="index.php?accion=eliminar_qr_persona&id=<?php echo $persona['id_user']; ?>" 
+                           class="btn btn-outline-danger"
+                           onclick="return confirm('¿Estás seguro de eliminar el QR de esta persona?')">
+                            <i class="fas fa-trash me-2"></i>Eliminar QR
+                        </a>
+                        <?php endif; ?>
+                        
+                        <button type="button" class="btn btn-danger" 
+                                onclick="confirmarEliminar(<?php echo $persona['id_user']; ?>, '<?php echo htmlspecialchars($persona['nom_user']); ?>')">
+                            <i class="fas fa-user-times me-2"></i>Eliminar Persona
+                        </button>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         function confirmarEliminar(id, nombre) {
-            if (confirm(`¿Estás seguro de que quieres eliminar a "${nombre}"?\n\nEsta acción no se puede deshacer.`)) {
-                window.location.href = `index.php?accion=eliminar_persona&id=${id}`;
+            if (confirm(`¿Estás seguro de eliminar a "${nombre}"?\n\nEsta acción no se puede deshacer.`)) {
+                window.location.href = `index.php?accion=eliminar_persona_admin&id=${id}`;
             }
         }
     </script>
 </body>
-</html> 
+</html>

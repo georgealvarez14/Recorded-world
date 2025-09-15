@@ -1,131 +1,185 @@
+<?php
+// Verificar que el usuario es administrador
+if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+    header('Location: index.php?accion=login');
+    exit;
+}
+?>
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Editar Grado - Administrador</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --secondary-color: #3498db;
+            --success-color: #27ae60;
+            --warning-color: #f39c12;
+            --danger-color: #e74c3c;
+            --info-color: #17a2b8;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .navbar {
+            background: rgba(44, 62, 80, 0.95) !important;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 2px 20px rgba(0,0,0,0.1);
+        }
+
+        .main-container {
+            margin-top: 2rem;
+        }
+
+        .form-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .form-control:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 0.2rem rgba(44, 62, 80, 0.25);
+        }
+
+        .btn-primary {
+            background: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+
+        .btn-primary:hover {
+            background: #34495e;
+            border-color: #34495e;
+        }
+
+        .nivel-info {
+            background: rgba(52, 152, 219, 0.1);
+            border-radius: 10px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+        }
+    </style>
 </head>
 <body>
-    <!-- Navegación -->
-    <nav class="navbar navbar-expand-lg navbar-dark bg-danger">
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
         <div class="container">
-            <a class="navbar-brand" href="index.php">🏫 Sistema de Eventos - ADMIN</a>
+            <a class="navbar-brand" href="index.php">
+                <i class="fas fa-crown me-2"></i>Sistema de Eventos - ADMIN
+            </a>
             
             <div class="navbar-nav ms-auto">
-                <a class="nav-link" href="index.php?accion=inicio">🏠 Dashboard</a>
-                <a class="nav-link" href="index.php?accion=logout">🚪 Cerrar Sesión</a>
+                <a class="nav-link" href="index.php?accion=inicio">
+                    <i class="fas fa-home me-2"></i>Dashboard
+                </a>
+                <span class="navbar-text me-3">
+                    <i class="fas fa-user-shield me-2"></i>
+                    <?php echo htmlspecialchars($_SESSION['usuario_nombre']); ?>
+                </span>
+                <a class="nav-link" href="index.php?accion=logout">
+                    <i class="fas fa-sign-out-alt me-2"></i>Cerrar Sesión
+                </a>
             </div>
         </div>
     </nav>
 
-    <!-- Contenido principal -->
-    <div class="container mt-4">
-        
-        <!-- Título -->
-        <div class="row mb-4">
-            <div class="col-12">
-                <div class="card bg-primary text-white">
-                    <div class="card-body text-center">
-                        <h2>✏️ Editar Grado</h2>
-                        <p class="mb-0">Modificar información del grado</p>
-                    </div>
-                </div>
+    <div class="container main-container">
+        <!-- Mensajes -->
+        <?php if (isset($_SESSION['mensaje_exito'])): ?>
+            <div class="alert alert-success alert-dismissible fade show" role="alert">
+                <i class="fas fa-check-circle me-2"></i><?php echo $_SESSION['mensaje_exito']; ?>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
-        </div>
+            <?php unset($_SESSION['mensaje_exito']); ?>
+        <?php endif; ?>
+
+        <?php if (isset($_SESSION['mensaje_error'])): ?>
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                <i class="fas fa-exclamation-triangle me-2"></i><?php echo $_SESSION['mensaje_error']; ?>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            <?php unset($_SESSION['mensaje_error']); ?>
+        <?php endif; ?>
 
         <!-- Formulario -->
-        <div class="row">
-            <div class="col-md-6 mx-auto">
-                <div class="card">
-                    <div class="card-header">
-                        <h5 class="mb-0">📝 Información del Grado</h5>
+        <div class="row justify-content-center">
+            <div class="col-md-8">
+                <div class="form-card">
+                    <div class="text-center mb-4">
+                        <h1 class="mb-2">
+                            <i class="fas fa-edit me-3"></i>Editar Grado
+                        </h1>
+                        <p class="text-muted">Modifica la información del grado</p>
                     </div>
-                    <div class="card-body">
-                        <form method="POST" action="index.php?accion=actualizar_grado_admin">
-                            <input type="hidden" name="codigo" value="<?php echo $grado['cod_grado']; ?>">
-                            
-                            <div class="mb-3">
-                                <label for="codigo_display" class="form-label">Código del Grado</label>
-                                <input type="number" class="form-control" id="codigo_display" 
-                                       value="<?php echo $grado['cod_grado']; ?>" readonly>
+
+                    <!-- Información sobre códigos -->
+                    <div class="nivel-info">
+                        <h6><i class="fas fa-info-circle me-2"></i>Códigos de Grados</h6>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <small>
+                                    <strong>Sexto:</strong> 61-65<br>
+                                    <strong>Séptimo:</strong> 71-75<br>
+                                    <strong>Octavo:</strong> 81-85
+                                </small>
+                            </div>
+                            <div class="col-md-6">
+                                <small>
+                                    <strong>Noveno:</strong> 91-95<br>
+                                    <strong>Décimo:</strong> 101-105<br>
+                                    <strong>Undécimo:</strong> 111-115
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <form method="POST" action="index.php?accion=actualizar_grado_admin">
+                        <input type="hidden" name="id" value="<?php echo htmlspecialchars($grado['cod_grado']); ?>">
+                        
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="codigo" class="form-label">Código de Grado *</label>
+                                <input type="number" class="form-control" id="codigo" name="codigo" 
+                                       value="<?php echo htmlspecialchars($grado['cod_grado']); ?>" 
+                                       min="61" max="115" readonly>
                                 <div class="form-text">El código no se puede modificar</div>
                             </div>
                             
-                            <div class="mb-3">
+                            <div class="col-md-6">
                                 <label for="descripcion" class="form-label">Descripción *</label>
                                 <input type="text" class="form-control" id="descripcion" name="descripcion" 
-                                       value="<?php echo htmlspecialchars($grado['descripcion']); ?>" 
-                                       required placeholder="Ej: Sexto 1, Séptimo 2, Octavo 3">
+                                       value="<?php echo htmlspecialchars($grado['descripcion']); ?>" required>
                             </div>
-                            
-                            <div class="row">
-                                <div class="col-12">
-                                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                                        <a href="index.php?accion=crud_grados" class="btn btn-secondary me-md-2">
-                                            ❌ Cancelar
-                                        </a>
-                                        <button type="submit" class="btn btn-primary">
-                                            💾 Actualizar Grado
-                                        </button>
-                                    </div>
+                        </div>
+
+                        <div class="row mt-4">
+                            <div class="col-12">
+                                <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                                    <a href="index.php?accion=crud_grados" class="btn btn-secondary me-md-2">
+                                        <i class="fas fa-arrow-left me-2"></i>Cancelar
+                                    </a>
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fas fa-save me-2"></i>Actualizar Grado
+                                    </button>
                                 </div>
                             </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Información adicional -->
-        <div class="row mt-4">
-            <div class="col-md-6 mx-auto">
-                <div class="card">
-                    <div class="card-header">
-                        <h5 class="mb-0">ℹ️ Información Adicional</h5>
-                    </div>
-                    <div class="card-body">
-                        <?php
-                        // Contar estudiantes en este grado
-                        $stmt = $pdo->prepare("SELECT COUNT(*) as total FROM persona WHERE cod_grado = ? AND tipo_persona = 'EST'");
-                        $stmt->execute([$grado['cod_grado']]);
-                        $total_estudiantes = $stmt->fetch()['total'];
-                        
-                        $nivel = substr($grado['cod_grado'], 0, 1);
-                        $nivel_nombre = [
-                            '6' => 'Sexto',
-                            '7' => 'Séptimo',
-                            '8' => 'Octavo',
-                            '9' => 'Noveno',
-                            '10' => 'Décimo',
-                            '11' => 'Undécimo'
-                        ];
-                        ?>
-                        <p><strong>Código:</strong> <?php echo $grado['cod_grado']; ?></p>
-                        <p><strong>Nivel:</strong> <?php echo $nivel_nombre[$nivel] ?? 'N/A'; ?></p>
-                        <p><strong>Estudiantes:</strong> 
-                            <span class="badge bg-success"><?php echo $total_estudiantes; ?> estudiantes</span>
-                        </p>
-                        
-                        <?php if ($total_estudiantes > 0): ?>
-                        <div class="alert alert-warning">
-                            <strong>⚠️ Advertencia:</strong> Este grado tiene estudiantes asignados. 
-                            Si lo eliminas, los estudiantes perderán su referencia al grado.
                         </div>
-                        <?php endif; ?>
-                    </div>
+                    </form>
                 </div>
             </div>
-        </div>
-
-        <!-- Botón volver -->
-        <div class="mt-3">
-            <a href="index.php?accion=crud_grados" class="btn btn-secondary">
-                ← Volver al CRUD de Grados
-            </a>
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
-</html> 
+</html>

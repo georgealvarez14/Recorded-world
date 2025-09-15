@@ -44,7 +44,7 @@
                         <div class="display-4 mb-3">👥</div>
                         <h5 class="card-title">Personas</h5>
                         <p class="card-text">Gestionar estudiantes, docentes y usuarios</p>
-                        <a href="index.php?accion=personas" class="btn btn-primary">
+                        <a href="index.php?accion=crud_personas" class="btn btn-primary">
                             Ver Personas
                         </a>
                     </div>
@@ -105,7 +105,7 @@
                                     📱 Sistema de Códigos QR
                                 </a>
                             <?php endif; ?>
-                            <a href="index.php?accion=personas" class="btn btn-outline-primary">
+                            <a href="index.php?accion=crud_personas" class="btn btn-outline-primary">
                                 👥 Gestionar Personas
                             </a>
                             <a href="index.php?accion=eventos" class="btn btn-outline-secondary">

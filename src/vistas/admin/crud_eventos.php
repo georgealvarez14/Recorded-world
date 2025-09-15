@@ -1,379 +1,488 @@
+<?php
+// Verificar que el usuario es administrador
+if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+    header('Location: index.php?accion=login');
+    exit;
+}
+
+// Obtener parámetros de búsqueda
+$buscar = $_GET['buscar'] ?? '';
+$materia = $_GET['materia'] ?? '';
+$fecha_desde = $_GET['fecha_desde'] ?? '';
+$fecha_hasta = $_GET['fecha_hasta'] ?? '';
+
+// Construir consulta con filtros
+$where_conditions = ["1=1"];
+$params = [];
+
+if (!empty($buscar)) {
+    $where_conditions[] = "(e.nom_evento LIKE ? OR e.descripcion_evento LIKE ? OR e.ubicacion LIKE ?)";
+    $params[] = "%$buscar%";
+    $params[] = "%$buscar%";
+    $params[] = "%$buscar%";
+}
+
+if (!empty($materia)) {
+    $where_conditions[] = "e.materia = ?";
+    $params[] = $materia;
+}
+
+if (!empty($fecha_desde)) {
+    $where_conditions[] = "e.fecha_inicio >= ?";
+    $params[] = $fecha_desde;
+}
+
+if (!empty($fecha_hasta)) {
+    $where_conditions[] = "e.fecha_inicio <= ?";
+    $params[] = $fecha_hasta;
+}
+
+// Consulta principal
+$sql = "
+    SELECT e.*, m.descripcion as nombre_materia,
+           (SELECT COUNT(*) FROM participante p WHERE p.cod_evento = e.cod_evento) as total_participantes,
+           (SELECT COUNT(*) FROM registro_participante rp WHERE rp.cod_evento = e.cod_evento) as total_asistentes
+    FROM evento e 
+    LEFT JOIN materias m ON e.materia = m.cod_categoria
+    WHERE " . implode(" AND ", $where_conditions) . "
+    ORDER BY e.fecha_inicio DESC
+    LIMIT 100
+";
+
+$stmt = $pdo->prepare($sql);
+$stmt->execute($params);
+$eventos = $stmt->fetchAll();
+
+// Obtener materias para el filtro
+$stmt_materias = $pdo->query("SELECT * FROM materias ORDER BY descripcion");
+$materias = $stmt_materias->fetchAll();
+?>
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gestión de Eventos - Administrador</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --secondary-color: #3498db;
+            --success-color: #27ae60;
+            --warning-color: #f39c12;
+            --danger-color: #e74c3c;
+            --info-color: #17a2b8;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .navbar {
+            background: rgba(44, 62, 80, 0.95) !important;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 2px 20px rgba(0,0,0,0.1);
+        }
+
+        .main-container {
+            margin-top: 2rem;
+        }
+
+        .page-header {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .search-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .table-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .table {
+            margin-bottom: 0;
+        }
+
+        .table th {
+            border-top: none;
+            font-weight: 600;
+            color: var(--primary-color);
+            background: rgba(52, 152, 219, 0.05);
+        }
+
+        .table td {
+            vertical-align: middle;
+        }
+
+        .badge {
+            font-size: 0.75rem;
+            padding: 0.5rem 0.75rem;
+        }
+
+        .btn-action {
+            padding: 0.375rem 0.75rem;
+            margin: 0 0.125rem;
+            border-radius: 6px;
+            font-size: 0.875rem;
+        }
+
+        .event-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease;
+        }
+
+        .event-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .event-title {
+            color: var(--primary-color);
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .event-meta {
+            color: #6c757d;
+            font-size: 0.9rem;
+        }
+
+        .stats-row {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 1rem;
+        }
+
+        .stat-number {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-label {
+            color: #6c757d;
+            font-size: 0.9rem;
+        }
+
+        .event-status {
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .status-activo {
+            background: rgba(39, 174, 96, 0.1);
+            color: var(--success-color);
+        }
+
+        .status-finalizado {
+            background: rgba(108, 117, 125, 0.1);
+            color: #6c757d;
+        }
+
+        .status-proximo {
+            background: rgba(243, 156, 18, 0.1);
+            color: var(--warning-color);
+        }
+    </style>
 </head>
 <body>
-    <!-- Navegación -->
-    <nav class="navbar navbar-expand-lg navbar-dark bg-danger">
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
         <div class="container">
             <a class="navbar-brand" href="index.php">
-                <i class="fas fa-calendar-alt me-2"></i>Sistema de Eventos - ADMIN
+                <i class="fas fa-crown me-2"></i>Sistema de Eventos - ADMIN
             </a>
             
             <div class="navbar-nav ms-auto">
                 <a class="nav-link" href="index.php?accion=inicio">
-                    <i class="fas fa-home me-1"></i>Dashboard
+                    <i class="fas fa-home me-2"></i>Dashboard
                 </a>
+                <span class="navbar-text me-3">
+                    <i class="fas fa-user-shield me-2"></i>
+                    <?php echo htmlspecialchars($_SESSION['usuario_nombre']); ?>
+                </span>
                 <a class="nav-link" href="index.php?accion=logout">
-                    <i class="fas fa-sign-out-alt me-1"></i>Cerrar Sesión
+                    <i class="fas fa-sign-out-alt me-2"></i>Cerrar Sesión
                 </a>
             </div>
         </div>
     </nav>
 
-    <!-- Hero Section -->
-    <section class="bg-gradient-danger text-white py-4">
-        <div class="container">
+    <div class="container main-container">
+        <!-- Mensajes -->
+        <?php if (isset($_SESSION['mensaje_exito'])): ?>
+            <div class="alert alert-success alert-dismissible fade show" role="alert">
+                <i class="fas fa-check-circle me-2"></i><?php echo $_SESSION['mensaje_exito']; ?>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            <?php unset($_SESSION['mensaje_exito']); ?>
+        <?php endif; ?>
+
+        <?php if (isset($_SESSION['mensaje_error'])): ?>
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                <i class="fas fa-exclamation-triangle me-2"></i><?php echo $_SESSION['mensaje_error']; ?>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            <?php unset($_SESSION['mensaje_error']); ?>
+        <?php endif; ?>
+
+        <!-- Header de la página -->
+        <div class="page-header">
             <div class="row align-items-center">
-                <div class="col-lg-8">
-                    <h1 class="display-5 fw-bold mb-3">
-                        <i class="fas fa-calendar-plus me-3"></i>Gestión de Eventos
+                <div class="col-md-8">
+                    <h1 class="mb-2">
+                        <i class="fas fa-calendar-alt me-3"></i>Gestión de Eventos
                     </h1>
-                    <p class="lead mb-4">
-                        Administra y controla todos los eventos escolares del sistema de manera eficiente y profesional
-                    </p>
-                    <div class="d-flex gap-3">
-                        <a href="index.php?accion=crear_evento_admin" class="btn btn-light btn-lg">
-                            <i class="fas fa-plus me-2"></i>Crear Nuevo Evento
-                        </a>
-                        <a href="#estadisticas" class="btn btn-outline-light btn-lg">
-                            <i class="fas fa-chart-bar me-2"></i>Ver Estadísticas
-                        </a>
+                    <p class="text-muted mb-0">Administra todos los eventos del sistema educativo</p>
+                </div>
+                <div class="col-md-4 text-end">
+                    <a href="index.php?accion=crear_evento_admin" class="btn btn-primary btn-lg">
+                        <i class="fas fa-calendar-plus me-2"></i>Nuevo Evento
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Estadísticas -->
+        <div class="stats-row">
+            <div class="row">
+                <div class="col-md-3">
+                    <div class="stat-item">
+                        <div class="stat-number text-primary"><?php echo count($eventos); ?></div>
+                        <div class="stat-label">Eventos Mostrados</div>
                     </div>
                 </div>
-                <div class="col-lg-4 text-center">
-                    <div class="hero-image">
-                        <i class="fas fa-calendar-check" style="font-size: 6rem; opacity: 0.8;"></i>
+                <div class="col-md-3">
+                    <div class="stat-item">
+                        <div class="stat-number text-success">
+                            <?php 
+                            $eventos_activos = array_filter($eventos, function($e) {
+                                return strtotime($e['fecha_inicio']) >= time();
+                            });
+                            echo count($eventos_activos);
+                            ?>
+                        </div>
+                        <div class="stat-label">Eventos Activos</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-item">
+                        <div class="stat-number text-info">
+                            <?php echo array_sum(array_column($eventos, 'total_participantes')); ?>
+                        </div>
+                        <div class="stat-label">Total Participantes</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-item">
+                        <div class="stat-number text-warning">
+                            <?php echo array_sum(array_column($eventos, 'total_asistentes')); ?>
+                        </div>
+                        <div class="stat-label">Total Asistentes</div>
                     </div>
                 </div>
             </div>
         </div>
-    </section>
 
-    <!-- Contenido principal -->
-    <div class="container mt-4">
-        
-        <!-- Mensajes -->
-        <?php if (isset($_SESSION['success'])): ?>
-            <div class="alert alert-success alert-dismissible fade show" role="alert">
-                <i class="fas fa-check-circle me-2"></i><?php echo $_SESSION['success']; ?>
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            </div>
-            <?php unset($_SESSION['success']); ?>
-        <?php endif; ?>
-
-        <?php if (isset($_SESSION['error'])): ?>
-            <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                <i class="fas fa-exclamation-triangle me-2"></i><?php echo $_SESSION['error']; ?>
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            </div>
-            <?php unset($_SESSION['error']); ?>
-        <?php endif; ?>
-
-        <!-- Estadísticas Rápidas -->
-        <section id="estadisticas" class="py-4 bg-light rounded">
-            <div class="container">
-                <div class="row text-center">
+        <!-- Búsqueda y Filtros -->
+        <div class="search-card">
+            <form method="GET" action="index.php">
+                <input type="hidden" name="accion" value="crud_eventos">
+                <div class="row g-3">
                     <div class="col-md-3">
-                        <div class="stat-item">
-                            <i class="fas fa-calendar-alt text-primary" style="font-size: 2.5rem;"></i>
-                            <h4 class="mt-2"><?php 
-                                $stmt = $pdo->query("SELECT COUNT(*) as total FROM evento");
-                                echo $stmt->fetch()['total'];
-                            ?></h4>
-                            <p class="text-muted">Total Eventos</p>
-                        </div>
+                        <label for="buscar" class="form-label">Buscar</label>
+                        <input type="text" class="form-control" id="buscar" name="buscar" 
+                               value="<?php echo htmlspecialchars($buscar); ?>" 
+                               placeholder="Nombre, descripción o ubicación...">
+                    </div>
+                    <div class="col-md-2">
+                        <label for="materia" class="form-label">Materia</label>
+                        <select class="form-select" id="materia" name="materia">
+                            <option value="">Todas las materias</option>
+                            <?php foreach ($materias as $materia_item): ?>
+                                <option value="<?php echo $materia_item['cod_categoria']; ?>" 
+                                        <?php echo $materia === $materia_item['cod_categoria'] ? 'selected' : ''; ?>>
+                                    <?php echo htmlspecialchars($materia_item['descripcion']); ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="fecha_desde" class="form-label">Desde</label>
+                        <input type="date" class="form-control" id="fecha_desde" name="fecha_desde" 
+                               value="<?php echo htmlspecialchars($fecha_desde); ?>">
+                    </div>
+                    <div class="col-md-2">
+                        <label for="fecha_hasta" class="form-label">Hasta</label>
+                        <input type="date" class="form-control" id="fecha_hasta" name="fecha_hasta" 
+                               value="<?php echo htmlspecialchars($fecha_hasta); ?>">
                     </div>
                     <div class="col-md-3">
-                        <div class="stat-item">
-                            <i class="fas fa-calendar-day text-success" style="font-size: 2.5rem;"></i>
-                            <h4 class="mt-2"><?php 
-                                $stmt = $pdo->query("SELECT COUNT(*) as total FROM evento WHERE fecha_inicio >= CURDATE()");
-                                echo $stmt->fetch()['total'];
-                            ?></h4>
-                            <p class="text-muted">Próximos Eventos</p>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="stat-item">
-                            <i class="fas fa-calendar-check text-warning" style="font-size: 2.5rem;"></i>
-                            <h4 class="mt-2"><?php 
-                                $stmt = $pdo->query("SELECT COUNT(*) as total FROM evento WHERE fecha_inicio = CURDATE()");
-                                echo $stmt->fetch()['total'];
-                            ?></h4>
-                            <p class="text-muted">Eventos Hoy</p>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="stat-item">
-                            <i class="fas fa-history text-info" style="font-size: 2.5rem;"></i>
-                            <h4 class="mt-2"><?php 
-                                $stmt = $pdo->query("SELECT COUNT(*) as total FROM evento WHERE fecha_inicio < CURDATE()");
-                                echo $stmt->fetch()['total'];
-                            ?></h4>
-                            <p class="text-muted">Eventos Pasados</p>
+                        <label class="form-label">&nbsp;</label>
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-search me-2"></i>Buscar
+                            </button>
+                            <a href="index.php?accion=crud_eventos" class="btn btn-outline-secondary">
+                                <i class="fas fa-times me-2"></i>Limpiar
+                            </a>
                         </div>
                     </div>
                 </div>
-            </div>
-        </section>
+            </form>
+        </div>
 
-        <!-- Buscador y filtros mejorado -->
-        <section class="py-4">
-            <div class="container">
-                <div class="card border-0 shadow-sm">
-                    <div class="card-header bg-primary text-white">
-                        <h5 class="mb-0">
-                            <i class="fas fa-search me-2"></i>Buscar y Filtrar Eventos
-                        </h5>
-                    </div>
-                    <div class="card-body">
-                        <form method="GET" action="index.php">
-                            <input type="hidden" name="accion" value="crud_eventos">
-                            <div class="row g-3">
-                                <div class="col-md-4">
-                                    <label for="buscar" class="form-label">
-                                        <i class="fas fa-search me-1"></i>Buscar:
-                                    </label>
-                                    <input type="text" class="form-control" id="buscar" name="buscar" 
-                                           value="<?php echo $_GET['buscar'] ?? ''; ?>" 
-                                           placeholder="Nombre, descripción, código...">
+        <!-- Lista de Eventos -->
+        <div class="table-card">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="mb-0">
+                    <i class="fas fa-list me-2"></i>Lista de Eventos
+                </h5>
+                <span class="badge bg-secondary"><?php echo count($eventos); ?> registros</span>
+            </div>
+
+            <?php if (empty($eventos)): ?>
+                <div class="text-center text-muted py-5">
+                    <i class="fas fa-calendar-times fa-3x mb-3"></i>
+                    <h5>No se encontraron eventos</h5>
+                    <p>No hay eventos que coincidan con los criterios de búsqueda</p>
+                    <a href="index.php?accion=crear_evento_admin" class="btn btn-primary">
+                        <i class="fas fa-plus me-2"></i>Crear Primer Evento
+                    </a>
+                </div>
+            <?php else: ?>
+                <div class="row">
+                    <?php foreach ($eventos as $evento): ?>
+                        <?php
+                        $fecha_evento = strtotime($evento['fecha_inicio']);
+                        $hoy = time();
+                        
+                        if ($fecha_evento < $hoy) {
+                            $status = 'finalizado';
+                            $status_text = 'Finalizado';
+                        } elseif ($fecha_evento <= $hoy + (7 * 24 * 60 * 60)) {
+                            $status = 'proximo';
+                            $status_text = 'Próximo';
+                        } else {
+                            $status = 'activo';
+                            $status_text = 'Activo';
+                        }
+                        ?>
+                        <div class="col-md-6 col-lg-4 mb-3">
+                            <div class="event-card">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <h6 class="event-title mb-0"><?php echo htmlspecialchars($evento['nom_evento']); ?></h6>
+                                    <span class="event-status status-<?php echo $status; ?>">
+                                        <?php echo $status_text; ?>
+                                    </span>
                                 </div>
-                                <div class="col-md-3">
-                                    <label for="fecha_desde" class="form-label">
-                                        <i class="fas fa-calendar me-1"></i>Fecha Desde:
-                                    </label>
-                                    <input type="date" class="form-control" id="fecha_desde" name="fecha_desde" 
-                                           value="<?php echo $_GET['fecha_desde'] ?? ''; ?>">
-                                </div>
-                                <div class="col-md-3">
-                                    <label for="fecha_hasta" class="form-label">
-                                        <i class="fas fa-calendar me-1"></i>Fecha Hasta:
-                                    </label>
-                                    <input type="date" class="form-control" id="fecha_hasta" name="fecha_hasta" 
-                                           value="<?php echo $_GET['fecha_hasta'] ?? ''; ?>">
-                                </div>
-                                <div class="col-md-2">
-                                    <label class="form-label">&nbsp;</label>
-                                    <div class="d-grid">
-                                        <button type="submit" class="btn btn-primary">
-                                            <i class="fas fa-search me-1"></i>Buscar
-                                        </button>
+                                
+                                <p class="event-meta mb-2">
+                                    <i class="fas fa-calendar me-1"></i>
+                                    <?php echo date('d/m/Y', $fecha_evento); ?>
+                                    <?php if ($evento['hora']): ?>
+                                        - <?php echo $evento['hora']; ?>
+                                    <?php endif; ?>
+                                </p>
+                                
+                                <?php if ($evento['ubicacion']): ?>
+                                    <p class="event-meta mb-2">
+                                        <i class="fas fa-map-marker-alt me-1"></i>
+                                        <?php echo htmlspecialchars($evento['ubicacion']); ?>
+                                    </p>
+                                <?php endif; ?>
+                                
+                                <?php if ($evento['nombre_materia']): ?>
+                                    <p class="event-meta mb-2">
+                                        <i class="fas fa-book me-1"></i>
+                                        <?php echo htmlspecialchars($evento['nombre_materia']); ?>
+                                    </p>
+                                <?php endif; ?>
+                                
+                                <div class="row text-center mb-3">
+                                    <div class="col-6">
+                                        <div class="stat-number text-info" style="font-size: 1.2rem;">
+                                            <?php echo $evento['total_participantes']; ?>
+                                        </div>
+                                        <div class="stat-label" style="font-size: 0.8rem;">Participantes</div>
+                                    </div>
+                                    <div class="col-6">
+                                        <div class="stat-number text-success" style="font-size: 1.2rem;">
+                                            <?php echo $evento['total_asistentes']; ?>
+                                        </div>
+                                        <div class="stat-label" style="font-size: 0.8rem;">Asistentes</div>
                                     </div>
                                 </div>
+                                
+                                <div class="btn-group w-100" role="group">
+                                    <a href="index.php?accion=ver_evento_admin&id=<?php echo $evento['cod_evento']; ?>" 
+                                       class="btn btn-info btn-sm" title="Ver detalles">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                    <a href="index.php?accion=editar_evento_admin&id=<?php echo $evento['cod_evento']; ?>" 
+                                       class="btn btn-warning btn-sm" title="Editar">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
+                                    <a href="index.php?accion=generar_qr_evento&id=<?php echo $evento['cod_evento']; ?>" 
+                                       class="btn btn-success btn-sm" title="Generar QR">
+                                        <i class="fas fa-qrcode"></i>
+                                    </a>
+                                    <button type="button" class="btn btn-danger btn-sm" 
+                                            onclick="confirmarEliminar('<?php echo $evento['cod_evento']; ?>', '<?php echo htmlspecialchars($evento['nom_evento']); ?>')"
+                                            title="Eliminar">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
                             </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Tabla de eventos mejorada -->
-        <section class="py-4">
-            <div class="container">
-                <div class="card border-0 shadow-sm">
-                    <div class="card-header bg-success text-white">
-                        <h5 class="mb-0">
-                            <i class="fas fa-list me-2"></i>Lista de Eventos
-                        </h5>
-                    </div>
-                    <div class="card-body">
-                        <div class="table-responsive">
-                            <table class="table table-hover">
-                                <thead class="table-dark">
-                                    <tr>
-                                        <th><i class="fas fa-hashtag me-1"></i>Código</th>
-                                        <th><i class="fas fa-calendar me-1"></i>Nombre</th>
-                                        <th><i class="fas fa-info-circle me-1"></i>Descripción</th>
-                                        <th><i class="fas fa-calendar-day me-1"></i>Fecha</th>
-                                        <th><i class="fas fa-clock me-1"></i>Hora</th>
-                                        <th><i class="fas fa-cogs me-1"></i>Acciones</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <?php
-                                    // Construir consulta con filtros
-                                    $where_conditions = [];
-                                    $params = [];
-                                    
-                                    if (!empty($_GET['buscar'])) {
-                                        $buscar = $_GET['buscar'];
-                                        $where_conditions[] = "(nom_evento LIKE ? OR descripcion LIKE ? OR cod_evento LIKE ?)";
-                                        $params[] = "%$buscar%";
-                                        $params[] = "%$buscar%";
-                                        $params[] = "%$buscar%";
-                                    }
-                                    
-                                    if (!empty($_GET['fecha_desde'])) {
-                                        $where_conditions[] = "fecha_inicio >= ?";
-                                        $params[] = $_GET['fecha_desde'];
-                                    }
-                                    
-                                    if (!empty($_GET['fecha_hasta'])) {
-                                        $where_conditions[] = "fecha_inicio <= ?";
-                                        $params[] = $_GET['fecha_hasta'];
-                                    }
-                                    
-                                    $sql = "SELECT * FROM evento";
-                                    if (!empty($where_conditions)) {
-                                        $sql .= " WHERE " . implode(" AND ", $where_conditions);
-                                    }
-                                    $sql .= " ORDER BY fecha_inicio DESC";
-                                    
-                                    $stmt = $pdo->prepare($sql);
-                                    $stmt->execute($params);
-                                    $eventos = $stmt->fetchAll();
-                                    
-                                    if (empty($eventos)) {
-                                        echo "<tr><td colspan='6' class='text-center text-muted'>No se encontraron eventos</td></tr>";
-                                    } else {
-                                        foreach ($eventos as $evento) {
-                                            $fecha = new DateTime($evento['fecha_inicio']);
-                                            $hoy = new DateTime();
-                                            $estado = $fecha < $hoy ? 'Pasado' : 'Próximo';
-                                            $estado_badge = $fecha < $hoy ? 'bg-secondary' : 'bg-success';
-                                            ?>
-                                            <tr>
-                                                <td><code><?php echo $evento['cod_evento']; ?></code></td>
-                                                <td><?php echo htmlspecialchars($evento['nom_evento']); ?></td>
-                                                <td><?php echo htmlspecialchars(substr($evento['descripcion'], 0, 50)) . (strlen($evento['descripcion']) > 50 ? '...' : ''); ?></td>
-                                                <td><?php echo $fecha->format('d/m/Y'); ?></td>
-                                                <td><?php echo $evento['hora']; ?></td>
-                                                <td>
-                                                    <span class="badge <?php echo $estado_badge; ?>"><?php echo $estado; ?></span>
-                                                </td>
-                                                <td>
-                                                    <div class="btn-group" role="group">
-                                                        <a href="index.php?accion=ver_evento_admin&id=<?php echo $evento['cod_evento']; ?>" 
-                                                           class="btn btn-sm btn-info" title="Ver información completa">
-                                                            <i class="fas fa-eye"></i>
-                                                        </a>
-                                                        <a href="index.php?accion=editar_evento_admin&id=<?php echo $evento['cod_evento']; ?>" 
-                                                           class="btn btn-sm btn-primary" title="Editar">
-                                                            <i class="fas fa-edit"></i>
-                                                        </a>
-                                                        <?php if (isset($evento['qr']) && $evento['qr'] && file_exists($evento['qr'])): ?>
-                                                            <a href="<?php echo $evento['qr']; ?>" 
-                                                               class="btn btn-success btn-sm" title="Ver QR" target="_blank">
-                                                                <i class="fas fa-qrcode"></i>
-                                                            </a>
-                                                        <?php else: ?>
-                                                            <a href="index.php?accion=generar_qr_evento&id=<?php echo $evento['cod_evento']; ?>" 
-                                                               class="btn btn-warning btn-sm" title="Generar QR">
-                                                                <i class="fas fa-qrcode"></i>
-                                                            </a>
-                                                        <?php endif; ?>
-                                                        <button class="btn btn-sm btn-danger" 
-                                                                onclick="eliminarEvento('<?php echo $evento['cod_evento']; ?>', '<?php echo htmlspecialchars($evento['nom_evento']); ?>')"
-                                                                title="Eliminar evento">
-                                                            <i class="fas fa-trash"></i>
-                                                        </button>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                            <?php
-                                        }
-                                    }
-                                    ?>
-                                </tbody>
-                            </table>
                         </div>
-                    </div>
+                    <?php endforeach; ?>
                 </div>
-            </div>
-        </section>
+            <?php endif; ?>
+        </div>
 
-        <!-- Botón volver mejorado -->
-        <section class="py-4">
-            <div class="container text-center">
-                <a href="index.php?accion=inicio" class="btn btn-secondary btn-lg">
-                    <i class="fas fa-arrow-left me-2"></i>Volver al Dashboard
-                </a>
-            </div>
-        </section>
+        <!-- Botón volver -->
+        <div class="text-center mt-4">
+            <a href="index.php?accion=inicio" class="btn btn-secondary btn-lg">
+                <i class="fas fa-arrow-left me-2"></i>Volver al Dashboard
+            </a>
+        </div>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        function eliminarEvento(codigo, nombre) {
-            if (confirm(`¿Estás seguro de eliminar el evento "${nombre}"? Esta acción no se puede deshacer.`)) {
-                window.location.href = `index.php?accion=eliminar_evento_admin&id=${codigo}`;
+        function confirmarEliminar(id, nombre) {
+            if (confirm(`¿Estás seguro de eliminar el evento "${nombre}"?\n\nEsta acción no se puede deshacer.`)) {
+                window.location.href = `index.php?accion=eliminar_evento&id=${id}`;
             }
         }
     </script>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
-    
-    <style>
-        .bg-gradient-danger {
-            background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
-        }
-        
-        .hero-image {
-            animation: float 3s ease-in-out infinite;
-        }
-        
-        @keyframes float {
-            0%, 100% { transform: translateY(0px); }
-            50% { transform: translateY(-20px); }
-        }
-        
-        .stat-item {
-            transition: transform 0.3s ease;
-            padding: 1rem;
-            border-radius: 10px;
-        }
-        
-        .stat-item:hover {
-            transform: translateY(-5px);
-            background-color: rgba(255, 255, 255, 0.1);
-        }
-        
-        .table-hover tbody tr:hover {
-            background-color: rgba(220, 53, 69, 0.1);
-            transform: scale(1.01);
-            transition: all 0.3s ease;
-        }
-        
-        .btn-group .btn {
-            transition: transform 0.2s ease;
-        }
-        
-        .btn-group .btn:hover {
-            transform: scale(1.1);
-        }
-        
-        .card {
-            transition: box-shadow 0.3s ease;
-        }
-        
-        .card:hover {
-            box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
-        }
-        
-        .alert {
-            border-radius: 10px;
-            border: none;
-        }
-        
-        .form-control:focus {
-            border-color: #dc3545;
-            box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.25);
-        }
-        
-        .btn-primary {
-            background-color: #dc3545;
-            border-color: #dc3545;
-        }
-        
-        .btn-primary:hover {
-            background-color: #c82333;
-            border-color: #bd2130;
-        }
-    </style>
 </body>
-</html> 
+</html>

@@ -5,10 +5,8 @@
  * Versión: 2.0 - Completamente rediseñado
  */
 
-// Incluir autoload de Composer
-require_once __DIR__ . '/../../vendor/autoload.php';
-
-use SimpleSoftwareIO\QrCode\Facades\QrCode;
+// Incluir la implementación personalizada de QR
+require_once __DIR__ . '/../../vendor/simplesoftwareio/simple-qrcode/QrCode.php';
 
 class QRController {
     private $pdo;
@@ -48,10 +46,10 @@ class QRController {
         try {
             // Obtener datos de la persona
             $stmt = $this->pdo->prepare("
-                SELECT p.*, g.nombre_grado, c.descripcion as ciudad_nombre
+                SELECT p.*, g.descripcion as nombre_grado, c.descripcion as ciudad_nombre
                 FROM persona p 
-                LEFT JOIN grado g ON p.id_grado = g.id_grado
-                LEFT JOIN ciudad c ON p.cod_ciudad = c.cod_ciudad
+                LEFT JOIN grado g ON p.cod_grado = g.cod_grado
+                LEFT JOIN ciudad c ON p.ciudad = c.cod_ciudad
                 WHERE p.id_user = ?
             ");
             $stmt->execute([$personaId]);
@@ -65,13 +63,12 @@ class QRController {
             $contenido = [
                 'tipo' => 'PERSONA',
                 'id' => $persona['id_user'],
-                'nombre' => $persona['nombre_user'],
-                'apellido' => $persona['apellido_user'],
+                'nombre' => $persona['nom_user'],
                 'tipo_persona' => $persona['tipo_persona'],
                 'email' => $persona['correo_user'],
-                'telefono' => $persona['telefono_user'],
+                'telefono' => $persona['telef_user'],
                 'grado' => $persona['nombre_grado'] ?? 'N/A',
-                'grupo' => $persona['grupo_user'] ?? 'N/A',
+                'grupo' => $persona['grupo'] ?? 'N/A',
                 'ciudad' => $persona['ciudad_nombre'] ?? 'N/A',
                 'fecha_generacion' => date('Y-m-d H:i:s')
             ];
@@ -81,7 +78,7 @@ class QRController {
             $rutaCompleta = $this->uploadPath . 'personas/' . $nombreArchivo;
             
             // Generar QR usando SimpleSoftwareIO
-            $qrCode = QrCode::format('png')
+            $qrCode = QrCodeFacade::format('png')
                 ->size(300)
                 ->margin(2)
                 ->generate(json_encode($contenido, JSON_UNESCAPED_UNICODE));
@@ -112,10 +109,10 @@ class QRController {
         try {
             // Obtener datos del evento
             $stmt = $this->pdo->prepare("
-                SELECT e.*, m.nombre_materia
+                SELECT e.*, m.descripcion as nombre_materia
                 FROM evento e 
-                LEFT JOIN materias m ON e.id_materia = m.id_materia
-                WHERE e.id_evento = ?
+                LEFT JOIN materias m ON e.materia = m.cod_categoria
+                WHERE e.cod_evento = ?
             ");
             $stmt->execute([$eventoId]);
             $evento = $stmt->fetch();
@@ -127,16 +124,15 @@ class QRController {
             // Crear contenido JSON para el QR
             $contenido = [
                 'tipo' => 'EVENTO',
-                'id' => $evento['id_evento'],
                 'codigo' => $evento['cod_evento'],
-                'nombre' => $evento['nombre_evento'],
-                'descripcion' => $evento['descripcion_evento'],
-                'fecha' => $evento['fecha_evento'],
-                'hora' => $evento['hora_evento'],
-                'ubicacion' => $evento['ubicacion_evento'],
+                'nombre' => $evento['nom_evento'],
+                'descripcion' => $evento['descripcion'],
+                'fecha' => $evento['fecha_inicio'],
+                'hora' => $evento['hora'],
+                'ubicacion' => $evento['ubicacion'],
                 'materia' => $evento['nombre_materia'] ?? 'General',
-                'aforo' => $evento['aforo_evento'],
-                'estado' => $evento['estado_evento'],
+                'aforo' => $evento['aforo_max'],
+                'duracion' => $evento['duracion'],
                 'fecha_generacion' => date('Y-m-d H:i:s')
             ];
             
@@ -145,7 +141,7 @@ class QRController {
             $rutaCompleta = $this->uploadPath . 'eventos/' . $nombreArchivo;
             
             // Generar QR usando SimpleSoftwareIO
-            $qrCode = QrCode::format('png')
+            $qrCode = QrCodeFacade::format('png')
                 ->size(300)
                 ->margin(2)
                 ->generate(json_encode($contenido, JSON_UNESCAPED_UNICODE));
@@ -176,11 +172,11 @@ class QRController {
         try {
             // Obtener estudiantes del grado
             $stmt = $this->pdo->prepare("
-                SELECT p.*, g.nombre_grado
+                SELECT p.*, g.descripcion as nombre_grado
                 FROM persona p 
-                JOIN grado g ON p.id_grado = g.id_grado
-                WHERE p.id_grado = ? AND p.tipo_persona = 'EST'
-                ORDER BY p.nombre_user, p.apellido_user
+                JOIN grado g ON p.cod_grado = g.cod_grado
+                WHERE p.cod_grado = ? AND p.tipo_persona = 'EST'
+                ORDER BY p.nom_user
             ");
             $stmt->execute([$gradoId]);
             $estudiantes = $stmt->fetchAll();
@@ -196,7 +192,7 @@ class QRController {
             foreach ($estudiantes as $estudiante) {
                 $resultado = $this->generarQRPersona($estudiante['id_user']);
                 $resultados[] = [
-                    'estudiante' => $estudiante['nombre_user'] . ' ' . $estudiante['apellido_user'],
+                    'estudiante' => $estudiante['nom_user'],
                     'resultado' => $resultado
                 ];
                 
@@ -228,11 +224,11 @@ class QRController {
         try {
             // Obtener personas del tipo especificado
             $stmt = $this->pdo->prepare("
-                SELECT p.*, g.nombre_grado
+                SELECT p.*, g.descripcion as nombre_grado
                 FROM persona p 
-                LEFT JOIN grado g ON p.id_grado = g.id_grado
+                LEFT JOIN grado g ON p.cod_grado = g.cod_grado
                 WHERE p.tipo_persona = ?
-                ORDER BY p.nombre_user, p.apellido_user
+                ORDER BY p.nom_user
             ");
             $stmt->execute([$tipoPersona]);
             $personas = $stmt->fetchAll();
@@ -248,7 +244,7 @@ class QRController {
             foreach ($personas as $persona) {
                 $resultado = $this->generarQRPersona($persona['id_user']);
                 $resultados[] = [
-                    'persona' => $persona['nombre_user'] . ' ' . $persona['apellido_user'],
+                    'persona' => $persona['nom_user'],
                     'resultado' => $resultado
                 ];
                 
@@ -280,11 +276,11 @@ class QRController {
         $timestamp = date('Ymd_His');
         
         if ($tipo === 'persona') {
-            $nombre = $this->limpiarNombre($datos['nombre_user'] . '_' . $datos['apellido_user']);
+            $nombre = $this->limpiarNombre($datos['nom_user']);
             return "persona_{$datos['id_user']}_{$nombre}_{$timestamp}.png";
         } else {
-            $nombre = $this->limpiarNombre($datos['nombre_evento']);
-            return "evento_{$datos['id_evento']}_{$nombre}_{$timestamp}.png";
+            $nombre = $this->limpiarNombre($datos['nom_evento']);
+            return "evento_{$datos['cod_evento']}_{$nombre}_{$timestamp}.png";
         }
     }
     
@@ -301,27 +297,16 @@ class QRController {
      */
     private function actualizarQRPersona($personaId, $nombreArchivo) {
         try {
-            // Verificar si ya existe registro
-            $stmt = $this->pdo->prepare("SELECT * FROM qr_persona WHERE id_user = ?");
-            $stmt->execute([$personaId]);
-            $existe = $stmt->fetch();
+            // Construir ruta relativa para la web
+            $rutaRelativa = 'uploads/qr/personas/' . $nombreArchivo;
             
-            if ($existe) {
-                // Actualizar registro existente
-                $stmt = $this->pdo->prepare("
-                    UPDATE qr_persona 
-                    SET ruta_qr = ?, fecha_generacion = NOW(), estado_qr = 'ACTIVO'
-                    WHERE id_user = ?
-                ");
-                $stmt->execute([$nombreArchivo, $personaId]);
-            } else {
-                // Crear nuevo registro
-                $stmt = $this->pdo->prepare("
-                    INSERT INTO qr_persona (id_user, ruta_qr, fecha_generacion, estado_qr)
-                    VALUES (?, ?, NOW(), 'ACTIVO')
-                ");
-                $stmt->execute([$personaId, $nombreArchivo]);
-            }
+            // Actualizar directamente en la tabla persona
+            $stmt = $this->pdo->prepare("
+                UPDATE persona 
+                SET codigo_qr = ?
+                WHERE id_user = ?
+            ");
+            $stmt->execute([$rutaRelativa, $personaId]);
         } catch (Exception $e) {
             error_log("Error actualizando QR persona: " . $e->getMessage());
         }
@@ -332,27 +317,16 @@ class QRController {
      */
     private function actualizarQREvento($eventoId, $nombreArchivo) {
         try {
-            // Verificar si ya existe registro
-            $stmt = $this->pdo->prepare("SELECT * FROM qr_evento WHERE id_evento = ?");
-            $stmt->execute([$eventoId]);
-            $existe = $stmt->fetch();
+            // Construir ruta relativa para la web
+            $rutaRelativa = 'uploads/qr/eventos/' . $nombreArchivo;
             
-            if ($existe) {
-                // Actualizar registro existente
-                $stmt = $this->pdo->prepare("
-                    UPDATE qr_evento 
-                    SET ruta_qr = ?, fecha_generacion = NOW(), estado_qr = 'ACTIVO'
-                    WHERE id_evento = ?
-                ");
-                $stmt->execute([$nombreArchivo, $eventoId]);
-            } else {
-                // Crear nuevo registro
-                $stmt = $this->pdo->prepare("
-                    INSERT INTO qr_evento (id_evento, ruta_qr, fecha_generacion, estado_qr)
-                    VALUES (?, ?, NOW(), 'ACTIVO')
-                ");
-                $stmt->execute([$eventoId, $nombreArchivo]);
-            }
+            // Actualizar directamente en la tabla evento
+            $stmt = $this->pdo->prepare("
+                UPDATE evento 
+                SET qr = ?
+                WHERE cod_evento = ?
+            ");
+            $stmt->execute([$rutaRelativa, $eventoId]);
         } catch (Exception $e) {
             error_log("Error actualizando QR evento: " . $e->getMessage());
         }
@@ -398,9 +372,9 @@ class QRController {
                 if (unlink($rutaCompleta)) {
                     // Actualizar base de datos
                     if ($tipo === 'personas') {
-                        $stmt = $this->pdo->prepare("UPDATE qr_persona SET estado_qr = 'ELIMINADO' WHERE ruta_qr = ?");
+                        $stmt = $this->pdo->prepare("UPDATE persona SET codigo_qr = NULL WHERE codigo_qr = ?");
                     } else {
-                        $stmt = $this->pdo->prepare("UPDATE qr_evento SET estado_qr = 'ELIMINADO' WHERE ruta_qr = ?");
+                        $stmt = $this->pdo->prepare("UPDATE evento SET qr = NULL WHERE qr = ?");
                     }
                     $stmt->execute([$nombreArchivo]);
                     
@@ -424,21 +398,20 @@ class QRController {
             $stats = [];
             
             // Contar QR de personas
-            $stmt = $this->pdo->prepare("SELECT COUNT(*) as total FROM qr_persona WHERE estado_qr = 'ACTIVO'");
+            $stmt = $this->pdo->prepare("SELECT COUNT(*) as total FROM persona WHERE codigo_qr IS NOT NULL AND codigo_qr != ''");
             $stmt->execute();
             $stats['personas'] = $stmt->fetch()['total'];
             
             // Contar QR de eventos
-            $stmt = $this->pdo->prepare("SELECT COUNT(*) as total FROM qr_evento WHERE estado_qr = 'ACTIVO'");
+            $stmt = $this->pdo->prepare("SELECT COUNT(*) as total FROM evento WHERE qr IS NOT NULL AND qr != ''");
             $stmt->execute();
             $stats['eventos'] = $stmt->fetch()['total'];
             
             // Contar por tipo de persona
             $stmt = $this->pdo->prepare("
                 SELECT p.tipo_persona, COUNT(*) as total
-                FROM qr_persona qp
-                JOIN persona p ON qp.id_user = p.id_user
-                WHERE qp.estado_qr = 'ACTIVO'
+                FROM persona p
+                WHERE p.codigo_qr IS NOT NULL AND p.codigo_qr != ''
                 GROUP BY p.tipo_persona
             ");
             $stmt->execute();

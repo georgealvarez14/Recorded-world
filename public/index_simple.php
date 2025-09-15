@@ -161,10 +161,10 @@ session_start();
         <div class="section">
             <h2>⚙️ Funcionalidades del Sistema</h2>
             <div class="link-grid">
-                <a href="index.php?accion=personas" class="link-item">
+                <a href="index.php?accion=crud_personas" class="link-item">
                     👥 Gestión de Personas
                 </a>
-                <a href="index.php?accion=crear_persona" class="link-item">
+                <a href="index.php?accion=crear_persona_admin" class="link-item">
                     ➕ Crear Persona
                 </a>
                 <a href="index.php?accion=eventos" class="link-item">

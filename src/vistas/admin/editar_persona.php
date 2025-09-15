@@ -1,382 +1,274 @@
+<?php
+// Verificar que el usuario es administrador
+if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+    header('Location: index.php?accion=login');
+    exit;
+}
+
+// Obtener grados y ciudades para los select
+try {
+    $stmt_grados = $pdo->query("SELECT * FROM grado ORDER BY descripcion");
+    $grados = $stmt_grados->fetchAll();
+    
+    $stmt_ciudades = $pdo->query("SELECT * FROM ciudad ORDER BY descripcion");
+    $ciudades = $stmt_ciudades->fetchAll();
+} catch (Exception $e) {
+    $_SESSION['mensaje_error'] = 'Error al cargar datos: ' . $e->getMessage();
+    header('Location: index.php?accion=crud_personas');
+    exit;
+}
+?>
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Editar Persona - Administrador</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
+        :root {
+            --primary-color: #2c3e50;
+            --secondary-color: #3498db;
+            --success-color: #27ae60;
+            --warning-color: #f39c12;
+            --danger-color: #e74c3c;
+            --info-color: #17a2b8;
+        }
+
         body {
-            background-color: #f8f9fa;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
         }
 
-        .main-header {
-            background: #343a40;
-            color: white;
-            padding: 20px 0;
-            margin-bottom: 30px;
+        .navbar {
+            background: rgba(44, 62, 80, 0.95) !important;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 2px 20px rgba(0,0,0,0.1);
         }
 
-        .card {
-            border: none;
-            border-radius: 8px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-            margin-bottom: 20px;
+        .main-container {
+            margin-top: 2rem;
         }
 
-        .card-header {
-            background: #495057;
-            color: white;
-            border-radius: 8px 8px 0 0 !important;
-            padding: 15px 20px;
-            font-weight: 500;
+        .page-header {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .form-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
         }
 
         .form-label {
             font-weight: 600;
-            color: #495057;
+            color: var(--primary-color);
         }
 
-        .form-control, .form-select {
-            border-radius: 6px;
-            border: 1px solid #ced4da;
-        }
-
-        .form-control:focus, .form-select:focus {
-            border-color: #80bdff;
-            box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
-        }
-
-        .btn-action {
-            padding: 10px 20px;
-            border-radius: 6px;
-            font-weight: 500;
-        }
-
-        .section-divider {
-            border-top: 2px solid #dee2e6;
-            margin: 30px 0;
-        }
-
-        .required-field::after {
-            content: " *";
-            color: #dc3545;
+        .btn-custom {
+            padding: 0.75rem 2rem;
+            border-radius: 10px;
+            font-weight: 600;
         }
     </style>
 </head>
 <body>
-    <!-- Header -->
-    <div class="main-header">
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
         <div class="container">
-            <div class="d-flex justify-content-between align-items-center">
-                <h1><i class="fas fa-user-edit me-2"></i>Editar Persona</h1>
-                <div>
-                    <a href="index.php?accion=crud_personas" class="btn btn-outline-light btn-sm">
-                        <i class="fas fa-arrow-left me-1"></i>Volver
-                    </a>
-                    <a href="index.php?accion=inicio" class="btn btn-outline-light btn-sm ms-2">
-                        <i class="fas fa-home me-1"></i>Dashboard
+            <a class="navbar-brand" href="index.php">
+                <i class="fas fa-crown me-2"></i>Sistema de Eventos - ADMIN
+            </a>
+            
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="index.php?accion=inicio">
+                    <i class="fas fa-home me-2"></i>Dashboard
+                </a>
+                <span class="navbar-text me-3">
+                    <i class="fas fa-user-shield me-2"></i>
+                    <?php echo htmlspecialchars($_SESSION['usuario_nombre']); ?>
+                </span>
+                <a class="nav-link" href="index.php?accion=logout">
+                    <i class="fas fa-sign-out-alt me-2"></i>Cerrar Sesión
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container main-container">
+        <!-- Mensajes -->
+        <?php if (isset($_SESSION['mensaje_exito'])): ?>
+            <div class="alert alert-success alert-dismissible fade show" role="alert">
+                <i class="fas fa-check-circle me-2"></i><?php echo $_SESSION['mensaje_exito']; ?>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            <?php unset($_SESSION['mensaje_exito']); ?>
+        <?php endif; ?>
+
+        <?php if (isset($_SESSION['mensaje_error'])): ?>
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                <i class="fas fa-exclamation-triangle me-2"></i><?php echo $_SESSION['mensaje_error']; ?>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            <?php unset($_SESSION['mensaje_error']); ?>
+        <?php endif; ?>
+
+        <!-- Header de la página -->
+        <div class="page-header">
+            <div class="row align-items-center">
+                <div class="col-md-8">
+                    <h1 class="mb-2">
+                        <i class="fas fa-user-edit me-3"></i>Editar Persona
+                    </h1>
+                    <p class="text-muted mb-0">Modificar información de la persona</p>
+                </div>
+                <div class="col-md-4 text-end">
+                    <a href="index.php?accion=ver_persona_admin&id=<?php echo $persona['id_user']; ?>" class="btn btn-info btn-lg">
+                        <i class="fas fa-eye me-2"></i>Ver Detalles
                     </a>
                 </div>
             </div>
         </div>
-    </div>
 
-    <div class="container">
-        <form method="POST" action="index.php?accion=actualizar_persona_admin" enctype="multipart/form-data">
-            <input type="hidden" name="id" value="<?php echo $persona['id_user']; ?>">
-            
-            <!-- Información Personal -->
-            <div class="card">
-                <div class="card-header">
-                    <i class="fas fa-user-circle me-2"></i>Información Personal
-                </div>
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label for="nombre" class="form-label required-field">Nombre Completo</label>
+        <!-- Formulario -->
+        <div class="form-card">
+            <form method="POST" action="index.php?accion=actualizar_persona_admin">
+                <input type="hidden" name="id" value="<?php echo $persona['id_user']; ?>">
+                
+                <div class="row">
+                    <!-- Información Básica -->
+                    <div class="col-md-6">
+                        <h5 class="mb-3">
+                            <i class="fas fa-user me-2"></i>Información Básica
+                        </h5>
+                        
+                        <div class="mb-3">
+                            <label for="nombre" class="form-label">Nombre Completo *</label>
                             <input type="text" class="form-control" id="nombre" name="nombre" 
                                    value="<?php echo htmlspecialchars($persona['nom_user']); ?>" required>
                         </div>
-                        <div class="col-md-6 mb-3">
-                            <label for="email" class="form-label required-field">Email</label>
+                        
+                        <div class="mb-3">
+                            <label for="email" class="form-label">Email *</label>
                             <input type="email" class="form-control" id="email" name="email" 
                                    value="<?php echo htmlspecialchars($persona['correo_user']); ?>" required>
                         </div>
-                    </div>
-                    
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
+                        
+                        <div class="mb-3">
                             <label for="telefono" class="form-label">Teléfono</label>
                             <input type="tel" class="form-control" id="telefono" name="telefono" 
-                                   value="<?php echo htmlspecialchars($persona['telef_user'] ?? ''); ?>">
+                                   value="<?php echo $persona['telef_user']; ?>">
                         </div>
-                        <div class="col-md-6 mb-3">
+                        
+                        <div class="mb-3">
                             <label for="ciudad" class="form-label">Ciudad</label>
                             <select class="form-select" id="ciudad" name="ciudad">
-                                <option value="">Selecciona una ciudad</option>
-                                <?php
-                                $stmt = $pdo->prepare("SELECT cod_ciudad, descripcion FROM ciudad ORDER BY descripcion");
-                                $stmt->execute();
-                                $ciudades = $stmt->fetchAll();
-                                foreach ($ciudades as $ciudad) {
-                                    $selected = ($persona['ciudad'] === $ciudad['cod_ciudad']) ? 'selected' : '';
-                                    echo "<option value='{$ciudad['cod_ciudad']}' {$selected}>{$ciudad['descripcion']}</option>";
-                                }
-                                ?>
+                                <option value="">Seleccionar ciudad</option>
+                                <?php foreach ($ciudades as $ciudad): ?>
+                                    <option value="<?php echo $ciudad['cod_ciudad']; ?>" 
+                                            <?php echo $persona['ciudad'] === $ciudad['cod_ciudad'] ? 'selected' : ''; ?>>
+                                        <?php echo htmlspecialchars($ciudad['descripcion']); ?>
+                                    </option>
+                                <?php endforeach; ?>
                             </select>
-                        </div>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label for="tipo" class="form-label required-field">Tipo de Persona</label>
-                            <select class="form-select" id="tipo" name="tipo" required onchange="mostrarCamposAdicionales()">
-                                <option value="">Selecciona un tipo</option>
-                                <?php
-                                $stmt = $pdo->prepare("SELECT cod_tipo, descripcion FROM tipo_persona ORDER BY descripcion");
-                                $stmt->execute();
-                                $tipos = $stmt->fetchAll();
-                                foreach ($tipos as $tipo) {
-                                    $selected = ($persona['tipo_persona'] === $tipo['cod_tipo']) ? 'selected' : '';
-                                    echo "<option value='{$tipo['cod_tipo']}' {$selected}>{$tipo['descripcion']}</option>";
-                                }
-                                ?>
-                            </select>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label for="password" class="form-label">Nueva Contraseña</label>
-                            <input type="password" class="form-control" id="password" name="password" 
-                                   placeholder="Dejar vacío para no cambiar">
-                        </div>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label for="foto" class="form-label">Foto de Perfil</label>
-                            <input type="file" class="form-control" id="foto" name="foto" accept="image/*">
-                            <?php if (isset($persona['foto_persona']) && $persona['foto_persona']): ?>
-                                <small class="text-muted">Foto actual: <?php echo basename($persona['foto_persona']); ?></small>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Gestión de Código QR -->
-            <div class="card">
-                <div class="card-header">
-                    <i class="fas fa-qrcode me-2"></i>Gestión de Código QR
-                </div>
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Estado del QR</label>
-                            <div class="d-flex align-items-center">
-                                <?php if (isset($persona['codigo_qr']) && $persona['codigo_qr'] && file_exists($persona['codigo_qr'])): ?>
-                                    <span class="badge bg-success me-2">
-                                        <i class="fas fa-check-circle me-1"></i>QR Generado
-                                    </span>
-                                    <small class="text-muted">Archivo: <?php echo basename($persona['codigo_qr']); ?></small>
-                                <?php else: ?>
-                                    <span class="badge bg-warning me-2">
-                                        <i class="fas fa-exclamation-triangle me-1"></i>Sin QR
-                                    </span>
-                                    <small class="text-muted">No se ha generado código QR</small>
-                                <?php endif; ?>
-                            </div>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Acciones QR</label>
-                            <div class="d-flex gap-2">
-                                <?php if (isset($persona['codigo_qr']) && $persona['codigo_qr'] && file_exists($persona['codigo_qr'])): ?>
-                                    <a href="<?php echo $persona['codigo_qr']; ?>" 
-                                       class="btn btn-outline-primary btn-sm" 
-                                       target="_blank"
-                                       title="Ver QR">
-                                        <i class="fas fa-eye me-1"></i>Ver QR
-                                    </a>
-                                    <a href="<?php echo $persona['codigo_qr']; ?>" 
-                                       class="btn btn-outline-success btn-sm" 
-                                       target="_blank"
-                                       download="<?php echo basename($persona['codigo_qr']); ?>"
-                                       title="Descargar QR">
-                                        <i class="fas fa-download me-1"></i>Descargar
-                                    </a>
-                                    <a href="index.php?accion=eliminar_qr_persona&id=<?php echo $persona['id_user']; ?>" 
-                                       class="btn btn-outline-danger btn-sm"
-                                       onclick="return confirm('¿Estás seguro de eliminar este QR?')"
-                                       title="Eliminar QR">
-                                        <i class="fas fa-trash me-1"></i>Eliminar
-                                    </a>
-                                <?php else: ?>
-                                    <a href="index.php?accion=generar_qr_persona&id=<?php echo $persona['id_user']; ?>" 
-                                       class="btn btn-primary btn-sm"
-                                       title="Generar nuevo QR">
-                                        <i class="fas fa-qrcode me-1"></i>Generar QR
-                                    </a>
-                                <?php endif; ?>
-                            </div>
                         </div>
                     </div>
                     
-                    <?php if (isset($persona['codigo_qr']) && $persona['codigo_qr'] && file_exists($persona['codigo_qr'])): ?>
-                    <div class="row">
-                        <div class="col-12">
-                            <div class="alert alert-info">
-                                <h6 class="mb-2"><i class="fas fa-info-circle me-2"></i>Información del QR:</h6>
-                                <div class="row">
-                                    <div class="col-md-4">
-                                        <strong>Fecha de generación:</strong><br>
-                                        <small><?php echo date('d/m/Y H:i:s', filemtime($persona['codigo_qr'])); ?></small>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <strong>Tamaño del archivo:</strong><br>
-                                        <small><?php echo number_format(filesize($persona['codigo_qr']) / 1024, 2); ?> KB</small>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <strong>Ubicación:</strong><br>
-                                        <small><code><?php echo $persona['codigo_qr']; ?></code></small>
-                                    </div>
-                                </div>
-                            </div>
+                    <!-- Información Académica -->
+                    <div class="col-md-6">
+                        <h5 class="mb-3">
+                            <i class="fas fa-graduation-cap me-2"></i>Información Académica
+                        </h5>
+                        
+                        <div class="mb-3">
+                            <label for="tipo" class="form-label">Tipo de Persona *</label>
+                            <select class="form-select" id="tipo" name="tipo" required>
+                                <option value="">Seleccionar tipo</option>
+                                <option value="ADM" <?php echo $persona['tipo_persona'] === 'ADM' ? 'selected' : ''; ?>>Administrador</option>
+                                <option value="DOC" <?php echo $persona['tipo_persona'] === 'DOC' ? 'selected' : ''; ?>>Docente</option>
+                                <option value="EST" <?php echo $persona['tipo_persona'] === 'EST' ? 'selected' : ''; ?>>Estudiante</option>
+                                <option value="ACU" <?php echo $persona['tipo_persona'] === 'ACU' ? 'selected' : ''; ?>>Acudiente</option>
+                            </select>
                         </div>
-                    </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-
-            <!-- Campos específicos para estudiantes -->
-            <div id="campos_estudiante" class="card" style="display: <?php echo $persona['tipo_persona'] === 'EST' ? 'block' : 'none'; ?>;">
-                <div class="card-header">
-                    <i class="fas fa-graduation-cap me-2"></i>Información Académica
-                </div>
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
+                        
+                        <div class="mb-3" id="grado-group" style="<?php echo $persona['tipo_persona'] === 'EST' ? '' : 'display: none;'; ?>">
                             <label for="grado" class="form-label">Grado</label>
                             <select class="form-select" id="grado" name="grado">
-                                <option value="">Selecciona un grado</option>
-                                <?php
-                                $stmt = $pdo->prepare("SELECT cod_grado, descripcion FROM grado ORDER BY cod_grado");
-                                $stmt->execute();
-                                $grados = $stmt->fetchAll();
-                                foreach ($grados as $grado) {
-                                    $selected = ($persona['cod_grado'] == $grado['cod_grado']) ? 'selected' : '';
-                                    echo "<option value='{$grado['cod_grado']}' {$selected}>{$grado['descripcion']}</option>";
-                                }
-                                ?>
+                                <option value="">Seleccionar grado</option>
+                                <?php foreach ($grados as $grado): ?>
+                                    <option value="<?php echo $grado['cod_grado']; ?>" 
+                                            <?php echo $persona['cod_grado'] == $grado['cod_grado'] ? 'selected' : ''; ?>>
+                                        <?php echo htmlspecialchars($grado['descripcion']); ?>
+                                    </option>
+                                <?php endforeach; ?>
                             </select>
                         </div>
-                        <div class="col-md-6 mb-3">
+                        
+                        <div class="mb-3" id="grupo-group" style="<?php echo $persona['tipo_persona'] === 'EST' ? '' : 'display: none;'; ?>">
                             <label for="grupo" class="form-label">Grupo</label>
                             <select class="form-select" id="grupo" name="grupo">
-                                <option value="">Selecciona un grupo</option>
-                                <option value="1" <?php echo $persona['grupo'] == 1 ? 'selected' : ''; ?>>Grupo 1</option>
-                                <option value="2" <?php echo $persona['grupo'] == 2 ? 'selected' : ''; ?>>Grupo 2</option>
-                                <option value="3" <?php echo $persona['grupo'] == 3 ? 'selected' : ''; ?>>Grupo 3</option>
-                                <option value="4" <?php echo $persona['grupo'] == 4 ? 'selected' : ''; ?>>Grupo 4</option>
-                                <option value="5" <?php echo $persona['grupo'] == 5 ? 'selected' : ''; ?>>Grupo 5</option>
+                                <option value="">Seleccionar grupo</option>
+                                <?php for ($i = 1; $i <= 5; $i++): ?>
+                                    <option value="<?php echo $i; ?>" 
+                                            <?php echo $persona['grupo'] == $i ? 'selected' : ''; ?>>
+                                        Grupo <?php echo $i; ?>
+                                    </option>
+                                <?php endfor; ?>
                             </select>
                         </div>
                     </div>
                 </div>
-            </div>
-
-            <!-- Información del Acudiente (solo para estudiantes) -->
-            <div id="campos_acudiente" class="card" style="display: <?php echo $persona['tipo_persona'] === 'EST' ? 'block' : 'none'; ?>;">
-                <div class="card-header">
-                    <i class="fas fa-user-friends me-2"></i>Información del Acudiente
-                </div>
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label for="nom_acudiente" class="form-label">Nombre del Acudiente</label>
-                            <input type="text" class="form-control" id="nom_acudiente" name="nom_acudiente" 
-                                   value="<?php echo htmlspecialchars($persona['nom_acudiente'] ?? ''); ?>">
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label for="cc_acudiente" class="form-label">CC del Acudiente</label>
-                            <input type="text" class="form-control" id="cc_acudiente" name="cc_acudiente" 
-                                   value="<?php echo htmlspecialchars($persona['cc_acudiente'] ?? ''); ?>">
-                        </div>
-                    </div>
-                    
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label for="telef_acudiente" class="form-label">Teléfono Principal del Acudiente</label>
-                            <input type="tel" class="form-control" id="telef_acudiente" name="telef_acudiente" 
-                                   value="<?php echo htmlspecialchars($persona['telef_acudiente'] ?? ''); ?>">
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label for="telef_acudiente_dos" class="form-label">Teléfono Secundario del Acudiente</label>
-                            <input type="tel" class="form-control" id="telef_acudiente_dos" name="telef_acudiente_dos" 
-                                   value="<?php echo htmlspecialchars($persona['telef_acudiente_dos'] ?? ''); ?>">
-                        </div>
-                    </div>
-                    
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label for="correo_acudiente" class="form-label">Email del Acudiente</label>
-                            <input type="email" class="form-control" id="correo_acudiente" name="correo_acudiente" 
-                                   value="<?php echo htmlspecialchars($persona['correo_acudiente'] ?? ''); ?>">
+                
+                <!-- Botones -->
+                <div class="row mt-4">
+                    <div class="col-12">
+                        <hr>
+                        <div class="d-flex justify-content-between">
+                            <a href="index.php?accion=crud_personas" class="btn btn-secondary btn-custom">
+                                <i class="fas fa-arrow-left me-2"></i>Cancelar
+                            </a>
+                            <button type="submit" class="btn btn-primary btn-custom">
+                                <i class="fas fa-save me-2"></i>Guardar Cambios
+                            </button>
                         </div>
                     </div>
                 </div>
-            </div>
-
-            <!-- Botones de Acción -->
-            <div class="text-center mt-4 mb-4">
-                <a href="index.php?accion=crud_personas" class="btn btn-secondary btn-action me-3">
-                    <i class="fas fa-times me-2"></i>Cancelar
-                </a>
-                <button type="submit" class="btn btn-primary btn-action">
-                    <i class="fas fa-save me-2"></i>Actualizar Persona
-                </button>
-            </div>
-        </form>
+            </form>
+        </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        function mostrarCamposAdicionales() {
-            const tipo = document.getElementById('tipo').value;
-            const camposEstudiante = document.getElementById('campos_estudiante');
-            const camposAcudiente = document.getElementById('campos_acudiente');
+        // Mostrar/ocultar campos según el tipo de persona
+        document.getElementById('tipo').addEventListener('change', function() {
+            const tipo = this.value;
+            const gradoGroup = document.getElementById('grado-group');
+            const grupoGroup = document.getElementById('grupo-group');
+            const gradoSelect = document.getElementById('grado');
+            const grupoSelect = document.getElementById('grupo');
             
-            // Ocultar todos los campos adicionales
-            camposEstudiante.style.display = 'none';
-            camposAcudiente.style.display = 'none';
-            
-            // Mostrar campos según el tipo seleccionado
             if (tipo === 'EST') {
-                camposEstudiante.style.display = 'block';
-                camposAcudiente.style.display = 'block';
-            }
-        }
-
-        // Validación del formulario
-        document.querySelector('form').addEventListener('submit', function(e) {
-            const tipo = document.getElementById('tipo').value;
-            const nombre = document.getElementById('nombre').value;
-            const email = document.getElementById('email').value;
-            
-            if (!nombre || !email || !tipo) {
-                e.preventDefault();
-                alert('Por favor, completa todos los campos obligatorios.');
-                return false;
-            }
-            
-            // Validación de email
-            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-            if (!emailRegex.test(email)) {
-                e.preventDefault();
-                alert('Por favor, ingresa un email válido.');
-                return false;
+                gradoGroup.style.display = 'block';
+                grupoGroup.style.display = 'block';
+                gradoSelect.required = true;
+                grupoSelect.required = true;
+            } else {
+                gradoGroup.style.display = 'none';
+                grupoGroup.style.display = 'none';
+                gradoSelect.required = false;
+                grupoSelect.required = false;
+                gradoSelect.value = '';
+                grupoSelect.value = '';
             }
         });
     </script>
 </body>
-</html> 
+</html>

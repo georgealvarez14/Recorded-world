@@ -42,6 +42,8 @@ class QRSystemController {
                 return $this->qrController->generarQRMasivoPorTipo($parametro);
             case 'todos_estudiantes':
                 return $this->generarTodosEstudiantes();
+            case 'todos_acudientes':
+                return $this->generarTodosAcudientes();
             case 'todos_eventos':
                 return $this->generarTodosEventos();
             default:
@@ -76,11 +78,10 @@ class QRSystemController {
     private function obtenerQRRecientes() {
         try {
             $stmt = $this->pdo->prepare("
-                SELECT 'persona' as tipo, p.nombre_user, p.apellido_user, qp.fecha_generacion, qp.ruta_qr
-                FROM qr_persona qp
-                JOIN persona p ON qp.id_user = p.id_user
-                WHERE qp.estado_qr = 'ACTIVO'
-                ORDER BY qp.fecha_generacion DESC
+                SELECT 'persona' as tipo, p.nom_user, p.codigo_qr, p.fecha_creacion
+                FROM persona p
+                WHERE p.codigo_qr IS NOT NULL AND p.codigo_qr != ''
+                ORDER BY p.fecha_creacion DESC
                 LIMIT 5
             ");
             $stmt->execute();
@@ -95,7 +96,7 @@ class QRSystemController {
      */
     public function obtenerGrados() {
         try {
-            $stmt = $this->pdo->query("SELECT * FROM grado ORDER BY nombre_grado");
+            $stmt = $this->pdo->query("SELECT * FROM grado ORDER BY descripcion");
             return $stmt->fetchAll();
         } catch (Exception $e) {
             return [];
@@ -137,19 +138,19 @@ class QRSystemController {
     }
     
     /**
-     * Generar QR para todos los eventos
+     * Generar QR para todos los acudientes
      */
-    private function generarTodosEventos() {
+    private function generarTodosAcudientes() {
         try {
-            $stmt = $this->pdo->query("SELECT id_evento FROM evento");
-            $eventos = $stmt->fetchAll();
+            $stmt = $this->pdo->query("SELECT id_user FROM persona WHERE tipo_persona = 'ACU'");
+            $acudientes = $stmt->fetchAll();
             
             $resultados = [];
             $exitosos = 0;
             $errores = 0;
             
-            foreach ($eventos as $evento) {
-                $resultado = $this->qrController->generarQREvento($evento['id_evento']);
+            foreach ($acudientes as $acudiente) {
+                $resultado = $this->qrController->generarQRPersona($acudiente['id_user']);
                 if ($resultado['success']) {
                     $exitosos++;
                 } else {
@@ -160,7 +161,41 @@ class QRSystemController {
             
             return [
                 'success' => true,
-                'message' => "Generación completada: {$exitosos} exitosos, {$errores} errores",
+                'message' => "Generación masiva de acudientes completada: {$exitosos} exitosos, {$errores} errores",
+                'total' => count($acudientes),
+                'exitosos' => $exitosos,
+                'errores' => $errores
+            ];
+        } catch (Exception $e) {
+            return ['success' => false, 'message' => 'Error: ' . $e->getMessage()];
+        }
+    }
+    
+    /**
+     * Generar QR para todos los eventos
+     */
+    private function generarTodosEventos() {
+        try {
+            $stmt = $this->pdo->query("SELECT cod_evento FROM evento");
+            $eventos = $stmt->fetchAll();
+            
+            $resultados = [];
+            $exitosos = 0;
+            $errores = 0;
+            
+            foreach ($eventos as $evento) {
+                $resultado = $this->qrController->generarQREvento($evento['cod_evento']);
+                if ($resultado['success']) {
+                    $exitosos++;
+                } else {
+                    $errores++;
+                }
+                $resultados[] = $resultado;
+            }
+            
+            return [
+                'success' => true,
+                'message' => "Generación masiva de eventos completada: {$exitosos} exitosos, {$errores} errores",
                 'total' => count($eventos),
                 'exitosos' => $exitosos,
                 'errores' => $errores
@@ -176,33 +211,33 @@ class QRSystemController {
     private function eliminarQR($tipo, $id) {
         try {
             if ($tipo === 'persona') {
-                $stmt = $this->pdo->prepare("SELECT ruta_qr FROM qr_persona WHERE id_user = ?");
+                $stmt = $this->pdo->prepare("SELECT codigo_qr FROM persona WHERE id_user = ?");
                 $stmt->execute([$id]);
-                $qr = $stmt->fetch();
+                $persona = $stmt->fetch();
                 
-                if ($qr) {
-                    $rutaCompleta = __DIR__ . '/../../uploads/qr/personas/' . $qr['ruta_qr'];
+                if ($persona && $persona['codigo_qr']) {
+                    $rutaCompleta = __DIR__ . '/../../uploads/qr/personas/' . $persona['codigo_qr'];
                     if (file_exists($rutaCompleta)) {
                         unlink($rutaCompleta);
                     }
                     
-                    $stmt = $this->pdo->prepare("UPDATE qr_persona SET estado_qr = 'ELIMINADO' WHERE id_user = ?");
+                    $stmt = $this->pdo->prepare("UPDATE persona SET codigo_qr = NULL WHERE id_user = ?");
                     $stmt->execute([$id]);
                     
                     return ['success' => true, 'message' => 'QR eliminado exitosamente'];
                 }
             } elseif ($tipo === 'evento') {
-                $stmt = $this->pdo->prepare("SELECT ruta_qr FROM qr_evento WHERE id_evento = ?");
+                $stmt = $this->pdo->prepare("SELECT qr FROM evento WHERE cod_evento = ?");
                 $stmt->execute([$id]);
-                $qr = $stmt->fetch();
+                $evento = $stmt->fetch();
                 
-                if ($qr) {
-                    $rutaCompleta = __DIR__ . '/../../uploads/qr/eventos/' . $qr['ruta_qr'];
+                if ($evento && $evento['qr']) {
+                    $rutaCompleta = __DIR__ . '/../../uploads/qr/eventos/' . $evento['qr'];
                     if (file_exists($rutaCompleta)) {
                         unlink($rutaCompleta);
                     }
                     
-                    $stmt = $this->pdo->prepare("UPDATE qr_evento SET estado_qr = 'ELIMINADO' WHERE id_evento = ?");
+                    $stmt = $this->pdo->prepare("UPDATE evento SET qr = NULL WHERE cod_evento = ?");
                     $stmt->execute([$id]);
                     
                     return ['success' => true, 'message' => 'QR eliminado exitosamente'];
@@ -222,22 +257,20 @@ class QRSystemController {
         try {
             if ($tipo === 'persona') {
                 $stmt = $this->pdo->prepare("
-                    SELECT p.*, qp.*, g.nombre_grado, c.descripcion as ciudad_nombre
+                    SELECT p.*, g.descripcion as nombre_grado, c.descripcion as ciudad_nombre
                     FROM persona p
-                    LEFT JOIN qr_persona qp ON p.id_user = qp.id_user
-                    LEFT JOIN grado g ON p.id_grado = g.id_grado
-                    LEFT JOIN ciudad c ON p.cod_ciudad = c.cod_ciudad
+                    LEFT JOIN grado g ON p.cod_grado = g.cod_grado
+                    LEFT JOIN ciudad c ON p.ciudad = c.cod_ciudad
                     WHERE p.id_user = ?
                 ");
                 $stmt->execute([$id]);
                 return $stmt->fetch();
             } elseif ($tipo === 'evento') {
                 $stmt = $this->pdo->prepare("
-                    SELECT e.*, qe.*, m.nombre_materia
+                    SELECT e.*, m.descripcion as nombre_materia
                     FROM evento e
-                    LEFT JOIN qr_evento qe ON e.id_evento = qe.id_evento
-                    LEFT JOIN materias m ON e.id_materia = m.id_materia
-                    WHERE e.id_evento = ?
+                    LEFT JOIN materias m ON e.materia = m.cod_categoria
+                    WHERE e.cod_evento = ?
                 ");
                 $stmt->execute([$id]);
                 return $stmt->fetch();
@@ -256,11 +289,10 @@ class QRSystemController {
         try {
             if ($tipo === 'personas') {
                 $sql = "
-                    SELECT p.*, qp.*, g.nombre_grado
+                    SELECT p.*, g.descripcion as nombre_grado
                     FROM persona p
-                    LEFT JOIN qr_persona qp ON p.id_user = qp.id_user
-                    LEFT JOIN grado g ON p.id_grado = g.id_grado
-                    WHERE qp.estado_qr = 'ACTIVO'
+                    LEFT JOIN grado g ON p.cod_grado = g.cod_grado
+                    WHERE p.codigo_qr IS NOT NULL AND p.codigo_qr != ''
                 ";
                 
                 if ($filtro) {
@@ -275,11 +307,10 @@ class QRSystemController {
                 return $stmt->fetchAll();
             } elseif ($tipo === 'eventos') {
                 $stmt = $this->pdo->prepare("
-                    SELECT e.*, qe.*, m.nombre_materia
+                    SELECT e.*, m.descripcion as nombre_materia
                     FROM evento e
-                    LEFT JOIN qr_evento qe ON e.id_evento = qe.id_evento
-                    LEFT JOIN materias m ON e.id_materia = m.id_materia
-                    WHERE qe.estado_qr = 'ACTIVO'
+                    LEFT JOIN materias m ON e.materia = m.cod_categoria
+                    WHERE e.qr IS NOT NULL AND e.qr != ''
                 ");
                 $stmt->execute();
                 return $stmt->fetchAll();
@@ -296,11 +327,11 @@ class QRSystemController {
      */
     public function limpiarQREliminados() {
         try {
-            // Limpiar registros de QR eliminados
-            $stmt = $this->pdo->prepare("DELETE FROM qr_persona WHERE estado_qr = 'ELIMINADO'");
+            // Limpiar registros de QR eliminados (establecer a NULL)
+            $stmt = $this->pdo->prepare("UPDATE persona SET codigo_qr = NULL WHERE codigo_qr = ''");
             $stmt->execute();
             
-            $stmt = $this->pdo->prepare("DELETE FROM qr_evento WHERE estado_qr = 'ELIMINADO'");
+            $stmt = $this->pdo->prepare("UPDATE evento SET qr = NULL WHERE qr = ''");
             $stmt->execute();
             
             return ['success' => true, 'message' => 'QR eliminados limpiados exitosamente'];

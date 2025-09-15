@@ -1,221 +1,325 @@
+<?php
+// Verificar que el usuario es administrador
+if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+    header('Location: index.php?accion=login');
+    exit;
+}
+
+// Obtener parámetros de búsqueda
+$buscar = $_GET['buscar'] ?? '';
+
+// Construir consulta con filtros
+$where_conditions = ["1=1"];
+$params = [];
+
+if (!empty($buscar)) {
+    $where_conditions[] = "(cod_categoria LIKE ? OR descripcion LIKE ?)";
+    $params[] = "%$buscar%";
+    $params[] = "%$buscar%";
+}
+
+// Consulta principal
+$sql = "
+    SELECT * FROM materias
+    WHERE " . implode(" AND ", $where_conditions) . "
+    ORDER BY descripcion
+    LIMIT 100
+";
+
+$stmt = $pdo->prepare($sql);
+$stmt->execute($params);
+$materias = $stmt->fetchAll();
+?>
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CRUD Materias - Administrador</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <title>Gestión de Materias - Administrador</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --secondary-color: #3498db;
+            --success-color: #27ae60;
+            --warning-color: #f39c12;
+            --danger-color: #e74c3c;
+            --info-color: #17a2b8;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .navbar {
+            background: rgba(44, 62, 80, 0.95) !important;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 2px 20px rgba(0,0,0,0.1);
+        }
+
+        .main-container {
+            margin-top: 2rem;
+        }
+
+        .page-header {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .search-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .table-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .table {
+            margin-bottom: 0;
+        }
+
+        .table th {
+            border-top: none;
+            font-weight: 600;
+            color: var(--primary-color);
+            background: rgba(52, 152, 219, 0.05);
+        }
+
+        .table td {
+            vertical-align: middle;
+        }
+
+        .badge {
+            font-size: 0.75rem;
+            padding: 0.5rem 0.75rem;
+        }
+
+        .btn-action {
+            padding: 0.375rem 0.75rem;
+            margin: 0 0.125rem;
+            border-radius: 6px;
+            font-size: 0.875rem;
+        }
+
+        .stats-row {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 1rem;
+        }
+
+        .stat-number {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-label {
+            color: #6c757d;
+            font-size: 0.9rem;
+        }
+    </style>
 </head>
 <body>
-    <!-- Navegación -->
-    <nav class="navbar navbar-expand-lg navbar-dark bg-danger">
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
         <div class="container">
-            <a class="navbar-brand" href="index.php">🏫 Sistema de Eventos - ADMIN</a>
+            <a class="navbar-brand" href="index.php">
+                <i class="fas fa-crown me-2"></i>Sistema de Eventos - ADMIN
+            </a>
             
             <div class="navbar-nav ms-auto">
-                <a class="nav-link" href="index.php?accion=inicio">🏠 Dashboard</a>
-                <a class="nav-link" href="index.php?accion=logout">🚪 Cerrar Sesión</a>
+                <a class="nav-link" href="index.php?accion=inicio">
+                    <i class="fas fa-home me-2"></i>Dashboard
+                </a>
+                <span class="navbar-text me-3">
+                    <i class="fas fa-user-shield me-2"></i>
+                    <?php echo htmlspecialchars($_SESSION['usuario_nombre']); ?>
+                </span>
+                <a class="nav-link" href="index.php?accion=logout">
+                    <i class="fas fa-sign-out-alt me-2"></i>Cerrar Sesión
+                </a>
             </div>
         </div>
     </nav>
 
-    <!-- Contenido principal -->
-    <div class="container mt-4">
-        
-        <!-- Título -->
-        <div class="row mb-4">
-            <div class="col-12">
-                <div class="card bg-warning text-white">
-                    <div class="card-body text-center">
-                        <h2>📚 CRUD Materias</h2>
-                        <p class="mb-0">Gestionar todas las materias del sistema</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-
+    <div class="container main-container">
         <!-- Mensajes -->
-        <?php if (isset($_SESSION['success'])): ?>
+        <?php if (isset($_SESSION['mensaje_exito'])): ?>
             <div class="alert alert-success alert-dismissible fade show" role="alert">
-                ✅ <?php echo $_SESSION['success']; ?>
+                <i class="fas fa-check-circle me-2"></i><?php echo $_SESSION['mensaje_exito']; ?>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
-            <?php unset($_SESSION['success']); ?>
+            <?php unset($_SESSION['mensaje_exito']); ?>
         <?php endif; ?>
 
-        <?php if (isset($_SESSION['error'])): ?>
+        <?php if (isset($_SESSION['mensaje_error'])): ?>
             <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                ❌ <?php echo $_SESSION['error']; ?>
+                <i class="fas fa-exclamation-triangle me-2"></i><?php echo $_SESSION['mensaje_error']; ?>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
-            <?php unset($_SESSION['error']); ?>
+            <?php unset($_SESSION['mensaje_error']); ?>
         <?php endif; ?>
 
-        <!-- Buscador -->
-        <div class="row mb-4">
-            <div class="col-12">
-                <div class="card">
-                    <div class="card-header">
-                        <h5 class="mb-0">🔍 Buscar Materias</h5>
-                    </div>
-                    <div class="card-body">
-                        <form method="GET" action="index.php">
-                            <input type="hidden" name="accion" value="crud_materias">
-                            <div class="row">
-                                <div class="col-md-8">
-                                    <label for="buscar" class="form-label">Buscar:</label>
-                                    <input type="text" class="form-control" id="buscar" name="buscar" 
-                                           value="<?php echo $_GET['buscar'] ?? ''; ?>" 
-                                           placeholder="Código o descripción de la materia...">
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label">&nbsp;</label>
-                                    <div class="d-grid">
-                                        <button type="submit" class="btn btn-primary">🔍 Buscar</button>
-                                    </div>
-                                </div>
-                            </div>
-                        </form>
-                    </div>
+        <!-- Header de la página -->
+        <div class="page-header">
+            <div class="row align-items-center">
+                <div class="col-md-8">
+                    <h1 class="mb-2">
+                        <i class="fas fa-book me-3"></i>Gestión de Materias
+                    </h1>
+                    <p class="text-muted mb-0">Administra todas las materias del sistema educativo</p>
                 </div>
-            </div>
-        </div>
-
-        <!-- Botón crear -->
-        <div class="row mb-3">
-            <div class="col-12">
-                <a href="index.php?accion=crear_materia_admin" class="btn btn-success">
-                    ➕ Crear Nueva Materia
-                </a>
-            </div>
-        </div>
-
-        <!-- Tabla de materias -->
-        <div class="row">
-            <div class="col-12">
-                <div class="card">
-                    <div class="card-header">
-                        <h5 class="mb-0">📋 Lista de Materias</h5>
-                    </div>
-                    <div class="card-body">
-                        <div class="table-responsive">
-                            <table class="table table-striped">
-                                <thead>
-                                    <tr>
-                                        <th>Código</th>
-                                        <th>Descripción</th>
-                                        <th>Eventos Asociados</th>
-                                        <th>Acciones</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <?php
-                                    // Construir consulta con filtros
-                                    $where_conditions = [];
-                                    $params = [];
-                                    
-                                    if (!empty($_GET['buscar'])) {
-                                        $buscar = $_GET['buscar'];
-                                        $where_conditions[] = "(cod_categoria LIKE ? OR descripcion LIKE ?)";
-                                        $params[] = "%$buscar%";
-                                        $params[] = "%$buscar%";
-                                    }
-                                    
-                                    $sql = "SELECT m.*, COUNT(e.cod_evento) as total_eventos FROM materias m LEFT JOIN evento e ON m.cod_categoria = e.materia";
-                                    if (!empty($where_conditions)) {
-                                        $sql .= " WHERE " . implode(" AND ", $where_conditions);
-                                    }
-                                    $sql .= " GROUP BY m.cod_categoria ORDER BY m.cod_categoria";
-                                    
-                                    $stmt = $pdo->prepare($sql);
-                                    $stmt->execute($params);
-                                    $materias = $stmt->fetchAll();
-                                    
-                                    if (empty($materias)) {
-                                        echo "<tr><td colspan='4' class='text-center text-muted'>No se encontraron materias</td></tr>";
-                                    } else {
-                                        foreach ($materias as $materia) {
-                                            ?>
-                                            <tr>
-                                                <td><code><?php echo $materia['cod_categoria']; ?></code></td>
-                                                <td><?php echo htmlspecialchars($materia['descripcion']); ?></td>
-                                                <td>
-                                                    <span class="badge bg-info"><?php echo $materia['total_eventos']; ?> eventos</span>
-                                                </td>
-                                                <td>
-                                                    <a href="index.php?accion=editar_materia_admin&id=<?php echo $materia['cod_categoria']; ?>" 
-                                                       class="btn btn-sm btn-primary">✏️ Editar</a>
-                                                    <button class="btn btn-sm btn-danger" 
-                                                            onclick="eliminarMateria('<?php echo $materia['cod_categoria']; ?>', '<?php echo htmlspecialchars($materia['descripcion']); ?>')">
-                                                        🗑️ Eliminar
-                                                    </button>
-                                                </td>
-                                            </tr>
-                                            <?php
-                                        }
-                                    }
-                                    ?>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
+                <div class="col-md-4 text-end">
+                    <a href="index.php?accion=crear_materia_admin" class="btn btn-primary btn-lg">
+                        <i class="fas fa-plus me-2"></i>Nueva Materia
+                    </a>
                 </div>
             </div>
         </div>
 
         <!-- Estadísticas -->
-        <div class="row mt-4">
-            <div class="col-md-4">
-                <div class="card bg-primary text-white">
-                    <div class="card-body text-center">
-                        <h3><?php 
-                            $stmt = $pdo->query("SELECT COUNT(*) as total FROM materias");
-                            echo $stmt->fetch()['total'];
-                        ?></h3>
-                        <p class="mb-0">📚 Total Materias</p>
+        <div class="stats-row">
+            <div class="row">
+                <div class="col-md-4">
+                    <div class="stat-item">
+                        <div class="stat-number text-primary"><?php echo count($materias); ?></div>
+                        <div class="stat-label">Materias Registradas</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="stat-item">
+                        <div class="stat-number text-success">
+                            <?php echo count(array_filter($materias, fn($m) => !empty($m['descripcion']))); ?>
+                        </div>
+                        <div class="stat-label">Con Descripción</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="stat-item">
+                        <div class="stat-number text-info">
+                            <?php echo count(array_unique(array_column($materias, 'cod_categoria'))); ?>
+                        </div>
+                        <div class="stat-label">Códigos Únicos</div>
                     </div>
                 </div>
             </div>
-            <div class="col-md-4">
-                <div class="card bg-success text-white">
-                    <div class="card-body text-center">
-                        <h3><?php 
-                            $stmt = $pdo->query("SELECT COUNT(*) as total FROM materias m INNER JOIN evento e ON m.cod_categoria = e.materia");
-                            echo $stmt->fetch()['total'];
-                        ?></h3>
-                        <p class="mb-0">📅 Materias con Eventos</p>
+        </div>
+
+        <!-- Búsqueda y Filtros -->
+        <div class="search-card">
+            <form method="GET" action="index.php">
+                <input type="hidden" name="accion" value="crud_materias">
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        <label for="buscar" class="form-label">Buscar</label>
+                        <input type="text" class="form-control" id="buscar" name="buscar" 
+                               value="<?php echo htmlspecialchars($buscar); ?>" 
+                               placeholder="Código o descripción de materia...">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">&nbsp;</label>
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-search me-2"></i>Buscar
+                            </button>
+                        </div>
                     </div>
                 </div>
+            </form>
+        </div>
+
+        <!-- Tabla de Materias -->
+        <div class="table-card">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="mb-0">
+                    <i class="fas fa-list me-2"></i>Lista de Materias
+                </h5>
+                <span class="badge bg-secondary"><?php echo count($materias); ?> registros</span>
             </div>
-            <div class="col-md-4">
-                <div class="card bg-warning text-white">
-                    <div class="card-body text-center">
-                        <h3><?php 
-                            $stmt = $pdo->query("SELECT COUNT(*) as total FROM materias m LEFT JOIN evento e ON m.cod_categoria = e.materia WHERE e.cod_evento IS NULL");
-                            echo $stmt->fetch()['total'];
-                        ?></h3>
-                        <p class="mb-0">⚠️ Sin Eventos</p>
-                    </div>
-                </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Código</th>
+                            <th>Descripción</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if (empty($materias)): ?>
+                            <tr>
+                                <td colspan="3" class="text-center text-muted py-4">
+                                    <i class="fas fa-search fa-2x mb-3 d-block"></i>
+                                    No se encontraron materias con los criterios de búsqueda
+                                </td>
+                            </tr>
+                        <?php else: ?>
+                            <?php foreach ($materias as $materia): ?>
+                                <tr>
+                                    <td>
+                                        <span class="badge bg-primary"><?php echo htmlspecialchars($materia['cod_categoria']); ?></span>
+                                    </td>
+                                    <td>
+                                        <strong><?php echo htmlspecialchars($materia['descripcion']); ?></strong>
+                                    </td>
+                                    <td>
+                                        <div class="btn-group" role="group">
+                                            <a href="index.php?accion=editar_materia_admin&id=<?php echo $materia['cod_categoria']; ?>" 
+                                               class="btn btn-warning btn-action" title="Editar">
+                                                <i class="fas fa-edit"></i>
+                                            </a>
+                                            <button type="button" class="btn btn-danger btn-action" 
+                                                    onclick="confirmarEliminar('<?php echo $materia['cod_categoria']; ?>', '<?php echo htmlspecialchars($materia['descripcion']); ?>')"
+                                                    title="Eliminar">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
             </div>
         </div>
 
         <!-- Botón volver -->
-        <div class="mt-3">
-            <a href="index.php?accion=inicio" class="btn btn-secondary">
-                ← Volver al Dashboard
+        <div class="text-center mt-4">
+            <a href="index.php?accion=inicio" class="btn btn-secondary btn-lg">
+                <i class="fas fa-arrow-left me-2"></i>Volver al Dashboard
             </a>
         </div>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        function eliminarMateria(codigo, descripcion) {
-            if (confirm(`¿Estás seguro de eliminar la materia "${descripcion}"?`)) {
+        function confirmarEliminar(codigo, descripcion) {
+            if (confirm(`¿Estás seguro de eliminar la materia "${descripcion}" (${codigo})?\n\nEsta acción no se puede deshacer.`)) {
                 window.location.href = `index.php?accion=eliminar_materia_admin&id=${codigo}`;
             }
         }
     </script>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
-</html> 
+</html>
