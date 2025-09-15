@@ -307,6 +307,36 @@ try {
                                 <i class="fas fa-graduation-cap"></i>Grados
                             </a>
                         </div>
+                        <div class="col-md-6">
+                            <a href="index.php?accion=crud_ciudades" class="action-btn w-100">
+                                <i class="fas fa-city"></i>Ciudades
+                            </a>
+                        </div>
+                        <div class="col-md-6">
+                            <a href="index.php?accion=crud_tipos_persona" class="action-btn w-100">
+                                <i class="fas fa-users-cog"></i>Tipos de Persona
+                            </a>
+                        </div>
+                        <div class="col-md-6">
+                            <a href="index.php?accion=crud_tipos_jornada" class="action-btn w-100">
+                                <i class="fas fa-clock"></i>Tipos de Jornada
+                            </a>
+                        </div>
+                        <div class="col-md-6">
+                            <a href="index.php?accion=crud_participantes" class="action-btn w-100">
+                                <i class="fas fa-users"></i>Participantes
+                            </a>
+                        </div>
+                        <div class="col-md-6">
+                            <a href="index.php?accion=crud_peticiones_eventos" class="action-btn w-100">
+                                <i class="fas fa-clipboard-list"></i>Peticiones de Eventos
+                            </a>
+                        </div>
+                        <div class="col-md-6">
+                            <a href="index.php?accion=crud_mensajes_contacto" class="action-btn w-100">
+                                <i class="fas fa-envelope"></i>Mensajes de Contacto
+                            </a>
+                        </div>
                     </div>
                 </div>
             </div>

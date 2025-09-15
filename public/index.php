@@ -1393,6 +1393,439 @@ switch ($accion) {
         break;
     
     // === PÁGINA POR DEFECTO ===
+    // === NUEVAS FUNCIONALIDADES ADMINISTRATIVAS ===
+    
+    // Gestión de Tipos de Persona
+    case 'crud_tipos_persona':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        include '../src/vistas/admin/crud_tipos_persona.php';
+        break;
+    
+    // Gestión de Tipos de Jornada
+    case 'crud_tipos_jornada':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        include '../src/vistas/admin/crud_tipos_jornada.php';
+        break;
+    
+    // Gestión de Participantes
+    case 'crud_participantes':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        include '../src/vistas/admin/crud_participantes.php';
+        break;
+    
+    // Gestión de Peticiones de Eventos
+    case 'crud_peticiones_eventos':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        include '../src/vistas/admin/crud_peticiones_eventos.php';
+        break;
+    
+    // Gestión de Mensajes de Contacto
+    case 'crud_mensajes_contacto':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        include '../src/vistas/admin/crud_mensajes_contacto.php';
+        break;
+    
+    // === PROCESAMIENTO DE NUEVAS FUNCIONALIDADES ===
+    
+    // Ciudades
+    case 'crear_ciudad':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        try {
+            require_once '../src/controllers/CiudadController.php';
+            $ciudadController = new CiudadController($pdo);
+            
+            $datos = [
+                'cod_ciudad' => $_POST['cod_ciudad'] ?? '',
+                'descripcion' => $_POST['descripcion'] ?? ''
+            ];
+            
+            $ciudadController->crearCiudad($datos);
+            $_SESSION['success'] = 'Ciudad creada exitosamente';
+        } catch (Exception $e) {
+            $_SESSION['error'] = $e->getMessage();
+        }
+        
+        header('Location: index.php?accion=crud_ciudades');
+        exit;
+        break;
+    
+    case 'editar_ciudad':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        try {
+            require_once '../src/controllers/CiudadController.php';
+            $ciudadController = new CiudadController($pdo);
+            
+            $codigo_original = $_POST['cod_ciudad_original'] ?? '';
+            $datos = [
+                'cod_ciudad' => $_POST['cod_ciudad'] ?? '',
+                'descripcion' => $_POST['descripcion'] ?? ''
+            ];
+            
+            $ciudadController->actualizarCiudad($codigo_original, $datos);
+            $_SESSION['success'] = 'Ciudad actualizada exitosamente';
+        } catch (Exception $e) {
+            $_SESSION['error'] = $e->getMessage();
+        }
+        
+        header('Location: index.php?accion=crud_ciudades');
+        exit;
+        break;
+    
+    case 'eliminar_ciudad':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        try {
+            require_once '../src/controllers/CiudadController.php';
+            $ciudadController = new CiudadController($pdo);
+            
+            $codigo = $_POST['cod_ciudad'] ?? '';
+            $ciudadController->eliminarCiudad($codigo);
+            $_SESSION['success'] = 'Ciudad eliminada exitosamente';
+        } catch (Exception $e) {
+            $_SESSION['error'] = $e->getMessage();
+        }
+        
+        header('Location: index.php?accion=crud_ciudades');
+        exit;
+        break;
+    
+    // Tipos de Persona
+    case 'crear_tipo_persona':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        try {
+            require_once '../src/controllers/TipoPersonaController.php';
+            $tipoController = new TipoPersonaController($pdo);
+            
+            $datos = [
+                'cod_tipo' => $_POST['cod_tipo'] ?? '',
+                'descripcion' => $_POST['descripcion'] ?? ''
+            ];
+            
+            $tipoController->crearTipoPersona($datos);
+            $_SESSION['success'] = 'Tipo de persona creado exitosamente';
+        } catch (Exception $e) {
+            $_SESSION['error'] = $e->getMessage();
+        }
+        
+        header('Location: index.php?accion=crud_tipos_persona');
+        exit;
+        break;
+    
+    case 'editar_tipo_persona':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        try {
+            require_once '../src/controllers/TipoPersonaController.php';
+            $tipoController = new TipoPersonaController($pdo);
+            
+            $codigo_original = $_POST['cod_tipo_original'] ?? '';
+            $datos = [
+                'cod_tipo' => $_POST['cod_tipo'] ?? '',
+                'descripcion' => $_POST['descripcion'] ?? ''
+            ];
+            
+            $tipoController->actualizarTipoPersona($codigo_original, $datos);
+            $_SESSION['success'] = 'Tipo de persona actualizado exitosamente';
+        } catch (Exception $e) {
+            $_SESSION['error'] = $e->getMessage();
+        }
+        
+        header('Location: index.php?accion=crud_tipos_persona');
+        exit;
+        break;
+    
+    case 'eliminar_tipo_persona':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        try {
+            require_once '../src/controllers/TipoPersonaController.php';
+            $tipoController = new TipoPersonaController($pdo);
+            
+            $codigo = $_POST['cod_tipo'] ?? '';
+            $tipoController->eliminarTipoPersona($codigo);
+            $_SESSION['success'] = 'Tipo de persona eliminado exitosamente';
+        } catch (Exception $e) {
+            $_SESSION['error'] = $e->getMessage();
+        }
+        
+        header('Location: index.php?accion=crud_tipos_persona');
+        exit;
+        break;
+    
+    // Tipos de Jornada
+    case 'crear_tipo_jornada':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        try {
+            require_once '../src/controllers/TipoJornadaController.php';
+            $jornadaController = new TipoJornadaController($pdo);
+            
+            $datos = [
+                'cod_jornada' => $_POST['cod_jornada'] ?? '',
+                'descripcion' => $_POST['descripcion'] ?? ''
+            ];
+            
+            $jornadaController->crearTipoJornada($datos);
+            $_SESSION['success'] = 'Tipo de jornada creado exitosamente';
+        } catch (Exception $e) {
+            $_SESSION['error'] = $e->getMessage();
+        }
+        
+        header('Location: index.php?accion=crud_tipos_jornada');
+        exit;
+        break;
+    
+    case 'editar_tipo_jornada':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        try {
+            require_once '../src/controllers/TipoJornadaController.php';
+            $jornadaController = new TipoJornadaController($pdo);
+            
+            $codigo_original = $_POST['cod_jornada_original'] ?? '';
+            $datos = [
+                'cod_jornada' => $_POST['cod_jornada'] ?? '',
+                'descripcion' => $_POST['descripcion'] ?? ''
+            ];
+            
+            $jornadaController->actualizarTipoJornada($codigo_original, $datos);
+            $_SESSION['success'] = 'Tipo de jornada actualizado exitosamente';
+        } catch (Exception $e) {
+            $_SESSION['error'] = $e->getMessage();
+        }
+        
+        header('Location: index.php?accion=crud_tipos_jornada');
+        exit;
+        break;
+    
+    case 'eliminar_tipo_jornada':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        try {
+            require_once '../src/controllers/TipoJornadaController.php';
+            $jornadaController = new TipoJornadaController($pdo);
+            
+            $codigo = $_POST['cod_jornada'] ?? '';
+            $jornadaController->eliminarTipoJornada($codigo);
+            $_SESSION['success'] = 'Tipo de jornada eliminado exitosamente';
+        } catch (Exception $e) {
+            $_SESSION['error'] = $e->getMessage();
+        }
+        
+        header('Location: index.php?accion=crud_tipos_jornada');
+        exit;
+        break;
+    
+    // Participantes
+    case 'agregar_participante':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        try {
+            require_once '../src/controllers/ParticipanteController.php';
+            $participanteController = new ParticipanteController($pdo);
+            
+            $id_user = $_POST['id_user'] ?? '';
+            $cod_evento = $_POST['cod_evento'] ?? '';
+            
+            $participanteController->agregarParticipante($id_user, $cod_evento);
+            $_SESSION['success'] = 'Participante agregado exitosamente';
+        } catch (Exception $e) {
+            $_SESSION['error'] = $e->getMessage();
+        }
+        
+        header('Location: index.php?accion=crud_participantes');
+        exit;
+        break;
+    
+    case 'eliminar_participante':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        try {
+            require_once '../src/controllers/ParticipanteController.php';
+            $participanteController = new ParticipanteController($pdo);
+            
+            $id_user = $_POST['id_user'] ?? '';
+            $cod_evento = $_POST['cod_evento'] ?? '';
+            
+            $participanteController->eliminarParticipante($id_user, $cod_evento);
+            $_SESSION['success'] = 'Participante eliminado exitosamente';
+        } catch (Exception $e) {
+            $_SESSION['error'] = $e->getMessage();
+        }
+        
+        header('Location: index.php?accion=crud_participantes');
+        exit;
+        break;
+    
+    // Peticiones de Eventos
+    case 'aprobar_peticion_evento':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        try {
+            require_once '../src/controllers/PeticionEventoController.php';
+            $peticionController = new PeticionEventoController($pdo);
+            
+            $peticion_id = $_POST['peticion_id'] ?? '';
+            $datosEvento = [
+                'cod_evento' => $_POST['cod_evento'] ?? '',
+                'aforo_max' => $_POST['aforo_max'] ?? 50,
+                'duracion' => $_POST['duracion'] ?? '2 horas'
+            ];
+            
+            $peticionController->aprobarPeticion($peticion_id, $datosEvento);
+            $_SESSION['success'] = 'Petición aprobada y evento creado exitosamente';
+        } catch (Exception $e) {
+            $_SESSION['error'] = $e->getMessage();
+        }
+        
+        header('Location: index.php?accion=crud_peticiones_eventos');
+        exit;
+        break;
+    
+    case 'rechazar_peticion_evento':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        try {
+            require_once '../src/controllers/PeticionEventoController.php';
+            $peticionController = new PeticionEventoController($pdo);
+            
+            $peticion_id = $_POST['peticion_id'] ?? '';
+            $motivo = $_POST['motivo_rechazo'] ?? '';
+            
+            $peticionController->rechazarPeticion($peticion_id, $motivo);
+            $_SESSION['success'] = 'Petición rechazada exitosamente';
+        } catch (Exception $e) {
+            $_SESSION['error'] = $e->getMessage();
+        }
+        
+        header('Location: index.php?accion=crud_peticiones_eventos');
+        exit;
+        break;
+    
+    // Mensajes de Contacto
+    case 'marcar_mensaje_leido':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        try {
+            require_once '../src/controllers/MensajeContactoController.php';
+            $mensajeController = new MensajeContactoController($pdo);
+            
+            $mensaje_id = $_POST['mensaje_id'] ?? '';
+            $mensajeController->marcarLeido($mensaje_id);
+            $_SESSION['success'] = 'Mensaje marcado como leído';
+        } catch (Exception $e) {
+            $_SESSION['error'] = $e->getMessage();
+        }
+        
+        header('Location: index.php?accion=crud_mensajes_contacto');
+        exit;
+        break;
+    
+    case 'responder_mensaje_contacto':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        try {
+            require_once '../src/controllers/MensajeContactoController.php';
+            $mensajeController = new MensajeContactoController($pdo);
+            
+            $mensaje_id = $_POST['mensaje_id'] ?? '';
+            $respuesta = $_POST['respuesta'] ?? '';
+            $respondido_por = $_SESSION['usuario_nombre'] ?? 'Administrador';
+            
+            $mensajeController->responderMensaje($mensaje_id, $respuesta, $respondido_por);
+            $_SESSION['success'] = 'Respuesta enviada exitosamente';
+        } catch (Exception $e) {
+            $_SESSION['error'] = $e->getMessage();
+        }
+        
+        header('Location: index.php?accion=crud_mensajes_contacto');
+        exit;
+        break;
+    
+    case 'archivar_mensaje_contacto':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        try {
+            require_once '../src/controllers/MensajeContactoController.php';
+            $mensajeController = new MensajeContactoController($pdo);
+            
+            $mensaje_id = $_POST['mensaje_id'] ?? '';
+            $mensajeController->archivarMensaje($mensaje_id);
+            $_SESSION['success'] = 'Mensaje archivado exitosamente';
+        } catch (Exception $e) {
+            $_SESSION['error'] = $e->getMessage();
+        }
+        
+        header('Location: index.php?accion=crud_mensajes_contacto');
+        exit;
+        break;
+    
     default:
         header('Location: index.php?accion=inicio');
         exit;

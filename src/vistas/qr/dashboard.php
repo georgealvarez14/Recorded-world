@@ -402,13 +402,27 @@ $data = $qrSystem->dashboard();
                     <?php foreach ($data['recentQR'] as $qr): ?>
                         <div class="recent-item">
                             <div class="recent-avatar">
-                                <?php echo strtoupper(substr($qr['nombre_user'], 0, 1)); ?>
+                                <?php 
+                                $nombre = $qr['nombre_user'] ?? 'Usuario';
+                                echo strtoupper(substr($nombre, 0, 1)); 
+                                ?>
                             </div>
                             <div class="recent-info">
-                                <h6><?php echo $qr['nombre_user'] . ' ' . $qr['apellido_user']; ?></h6>
+                                <h6><?php 
+                                    $nombre = $qr['nombre_user'] ?? 'Usuario';
+                                    $apellido = $qr['apellido_user'] ?? '';
+                                    echo trim($nombre . ' ' . $apellido);
+                                ?></h6>
                                 <small>
                                     <i class="fas fa-calendar me-1"></i>
-                                    <?php echo date('d/m/Y H:i', strtotime($qr['fecha_generacion'])); ?>
+                                    <?php 
+                                    $fecha = $qr['fecha_generacion'] ?? null;
+                                    if ($fecha && $fecha !== '0000-00-00 00:00:00') {
+                                        echo date('d/m/Y H:i', strtotime($fecha));
+                                    } else {
+                                        echo 'Fecha no disponible';
+                                    }
+                                    ?>
                                 </small>
                             </div>
                         </div>
@@ -431,16 +445,16 @@ $data = $qrSystem->dashboard();
                     <input type="hidden" name="accion" value="qr_generar_masivo_grado">
                     <div class="mb-3">
                         <label for="grado" class="form-label">Seleccionar Grado:</label>
-                        <select class="form-select" name="grado_id" id="grado" required>
+                        <select class="form-select" name="grado" id="grado" required>
                             <option value="">Selecciona un grado...</option>
                             <?php foreach ($data['grados'] as $grado): ?>
                                 <?php
-                                $stmt = $pdo->prepare("SELECT COUNT(*) as total FROM persona WHERE tipo_persona = 'EST' AND id_grado = ?");
-                                $stmt->execute([$grado['id_grado']]);
+                                $stmt = $pdo->prepare("SELECT COUNT(*) as total FROM persona WHERE tipo_persona = 'EST' AND cod_grado = ?");
+                                $stmt->execute([$grado['cod_grado']]);
                                 $total_estudiantes = $stmt->fetch()['total'];
                                 ?>
-                                <option value="<?php echo $grado['id_grado']; ?>">
-                                    <?php echo $grado['nombre_grado']; ?> (<?php echo $total_estudiantes; ?> estudiantes)
+                                <option value="<?php echo $grado['cod_grado']; ?>">
+                                    <?php echo $grado['descripcion']; ?> (<?php echo $total_estudiantes; ?> estudiantes)
                                 </option>
                             <?php endforeach; ?>
                         </select>

@@ -78,7 +78,11 @@ class QRSystemController {
     private function obtenerQRRecientes() {
         try {
             $stmt = $this->pdo->prepare("
-                SELECT 'persona' as tipo, p.nom_user, p.codigo_qr, p.fecha_creacion
+                SELECT 'persona' as tipo, 
+                       p.nom_user as nombre_user, 
+                       '' as apellido_user,
+                       p.codigo_qr, 
+                       p.fecha_creacion as fecha_generacion
                 FROM persona p
                 WHERE p.codigo_qr IS NOT NULL AND p.codigo_qr != ''
                 ORDER BY p.fecha_creacion DESC
