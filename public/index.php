@@ -119,143 +119,7 @@ switch ($accion) {
             header('Location: index.php?accion=login');
             exit;
         }
-        include '../src/vistas/admin/qr_dashboard.php';
-        break;
-    
-    case 'escanear_qr':
-        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
-            header('Location: index.php?accion=login');
-            exit;
-        }
-        include '../src/vistas/admin/escanear_qr.php';
-        break;
-    
-    case 'procesar_qr_entrada':
-        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
-            header('Content-Type: application/json');
-            echo json_encode(['success' => false, 'message' => 'No autorizado']);
-            exit;
-        }
-        
-        // Obtener datos JSON del POST
-        $input = json_decode(file_get_contents('php://input'), true);
-        $qr_code = $input['qr_code'] ?? '';
-        
-        if (empty($qr_code)) {
-            header('Content-Type: application/json');
-            echo json_encode(['success' => false, 'message' => 'Código QR vacío']);
-            exit;
-        }
-        
-        try {
-            // Decodificar el JSON del QR
-            $qr_data = json_decode($qr_code, true);
-            
-            if (!$qr_data || !isset($qr_data['tipo']) || !isset($qr_data['id'])) {
-                header('Content-Type: application/json');
-                echo json_encode(['success' => false, 'message' => 'Código QR inválido']);
-                exit;
-            }
-            
-            // Verificar que sea un QR de persona
-            if ($qr_data['tipo'] !== 'PERSONA') {
-                header('Content-Type: application/json');
-                echo json_encode(['success' => false, 'message' => 'Este código QR no es válido para asistencia']);
-                exit;
-            }
-            
-            $persona_id = $qr_data['id'];
-            
-            // Verificar si la persona existe
-            $stmt = $pdo->prepare("
-                SELECT p.*, g.descripcion as nombre_grado
-                FROM persona p 
-                LEFT JOIN grado g ON p.cod_grado = g.cod_grado
-                WHERE p.id_user = ?
-            ");
-            $stmt->execute([$persona_id]);
-            $persona = $stmt->fetch();
-            
-            if (!$persona) {
-                header('Content-Type: application/json');
-                echo json_encode(['success' => false, 'message' => 'Persona no encontrada']);
-                exit;
-            }
-            
-            // Verificar si ya tiene asistencia hoy
-            $fecha_hoy = date('Y-m-d');
-            $stmt = $pdo->prepare("
-                SELECT * FROM entrada_institucion 
-                WHERE id_user = ? AND fecha_entrada = ?
-            ");
-            $stmt->execute([$persona_id, $fecha_hoy]);
-            $asistencia_existente = $stmt->fetch();
-            
-            if ($asistencia_existente) {
-                header('Content-Type: application/json');
-                echo json_encode([
-                    'success' => false, 
-                    'message' => 'Ya se registró la asistencia de esta persona hoy',
-                    'persona' => [
-                        'nombre' => $persona['nom_user'],
-                        'tipo_persona' => $persona['tipo_persona'],
-                        'grado' => $persona['nombre_grado']
-                    ]
-                ]);
-                exit;
-            }
-            
-            // Determinar tipo de entrada
-            $hora_actual = date('H:i:s');
-            $hora_limite = '08:00:00'; // Hora límite para entrada normal
-            
-            $tipo_entrada = 'normal';
-            if ($hora_actual > $hora_limite) {
-                $tipo_entrada = 'tardanza';
-            }
-            
-            // Determinar jornada
-            $jornada = 'mañana';
-            if (date('H') >= 12) {
-                $jornada = 'tarde';
-            }
-            
-            // Registrar asistencia
-            $stmt = $pdo->prepare("
-                INSERT INTO entrada_institucion 
-                (id_user, fecha_entrada, hora_entrada, jornada, tipo_entrada, observaciones, fecha_registro) 
-                VALUES (?, ?, ?, ?, ?, ?, NOW())
-            ");
-            $stmt->execute([
-                $persona_id,
-                $fecha_hoy,
-                $hora_actual,
-                $jornada,
-                $tipo_entrada,
-                'Registrado por QR'
-            ]);
-            
-            header('Content-Type: application/json');
-            echo json_encode([
-                'success' => true,
-                'message' => 'Asistencia registrada exitosamente',
-                'persona' => [
-                    'nombre' => $persona['nom_user'],
-                    'tipo_persona' => $persona['tipo_persona'],
-                    'grado' => $persona['nombre_grado']
-                ],
-                'asistencia' => [
-                    'tipo' => $tipo_entrada,
-                    'jornada' => $jornada,
-                    'hora' => $hora_actual
-                ]
-            ]);
-            
-        } catch (Exception $e) {
-            header('Content-Type: application/json');
-            echo json_encode(['success' => false, 'message' => 'Error: ' . $e->getMessage()]);
-        }
-        exit;
+        include '../src/vistas/qr/dashboard.php';
         break;
     
     case 'qr_generar_masivo':
@@ -263,7 +127,7 @@ switch ($accion) {
             header('Location: index.php?accion=login');
             exit;
         }
-        include '../src/vistas/admin/qr_dashboard.php';
+        include '../src/vistas/qr/generar_masivo.php';
         break;
     
     case 'qr_lista':
@@ -271,7 +135,7 @@ switch ($accion) {
             header('Location: index.php?accion=login');
             exit;
         }
-        include '../src/vistas/admin/qr_dashboard.php';
+        include '../src/vistas/qr/lista.php';
         break;
     
     case 'qr_generar':
@@ -279,7 +143,7 @@ switch ($accion) {
             header('Location: index.php?accion=login');
             exit;
         }
-        include '../src/vistas/admin/qr_dashboard.php';
+        include '../src/vistas/qr/generar_individual.php';
         break;
     
     // Mantener compatibilidad con sistema anterior
@@ -288,8 +152,7 @@ switch ($accion) {
             header('Location: index.php?accion=login');
             exit;
         }
-        header('Location: index.php?accion=qr_dashboard');
-        exit;
+        include '../src/vistas/admin/generar_qr.php';
         break;
     
     case 'ver_qr':
@@ -314,9 +177,9 @@ switch ($accion) {
         $resultado = $qrController->generarQRPersona($persona_id);
         
         if ($resultado['success']) {
-            $_SESSION['mensaje_exito'] = $resultado['message'];
+            $_SESSION['mensaje_exito'] = $resultado['mensaje'];
         } else {
-            $_SESSION['mensaje_error'] = $resultado['message'];
+            $_SESSION['mensaje_error'] = $resultado['mensaje'];
         }
         
         header('Location: index.php?accion=crud_personas');
@@ -365,7 +228,7 @@ switch ($accion) {
             $_SESSION['mensaje_error'] = $resultado['message'];
         }
         
-        header('Location: index.php?accion=qr_dashboard');
+        header('Location: index.php?accion=generar_qr');
         exit;
         break;
     
@@ -388,7 +251,7 @@ switch ($accion) {
             $_SESSION['mensaje_error'] = $resultado['message'];
         }
         
-        header('Location: index.php?accion=qr_dashboard');
+        header('Location: index.php?accion=generar_qr');
         exit;
         break;
     
@@ -410,7 +273,7 @@ switch ($accion) {
             $_SESSION['mensaje_error'] = $resultado['mensaje'];
         }
         
-        header('Location: index.php?accion=qr_dashboard');
+        header('Location: index.php?accion=generar_qr');
         exit;
         break;
     
@@ -1015,11 +878,11 @@ switch ($accion) {
             exit;
         }
         
-        $codigo = $_POST['codigo'] ?? '';
+        $nombre = $_POST['nombre'] ?? '';
         $descripcion = $_POST['descripcion'] ?? '';
         
-        $stmt = $pdo->prepare("INSERT INTO materias (cod_categoria, descripcion) VALUES (?, ?)");
-        $stmt->execute([$codigo, $descripcion]);
+        $stmt = $pdo->prepare("INSERT INTO materia (nom_materia, descripcion_materia) VALUES (?, ?)");
+        $stmt->execute([$nombre, $descripcion]);
         
         header('Location: index.php?accion=crud_materias');
         exit;
@@ -1032,10 +895,11 @@ switch ($accion) {
         }
         
         $id = $_POST['id'] ?? 0;
+        $nombre = $_POST['nombre'] ?? '';
         $descripcion = $_POST['descripcion'] ?? '';
         
-        $stmt = $pdo->prepare("UPDATE materias SET descripcion = ? WHERE cod_categoria = ?");
-        $stmt->execute([$descripcion, $id]);
+        $stmt = $pdo->prepare("UPDATE materia SET nom_materia = ?, descripcion_materia = ? WHERE cod_materia = ?");
+        $stmt->execute([$nombre, $descripcion, $id]);
         
         header('Location: index.php?accion=crud_materias');
         exit;
@@ -1048,7 +912,7 @@ switch ($accion) {
         }
         
         $id = $_GET['id'] ?? 0;
-        $stmt = $pdo->prepare("DELETE FROM materias WHERE cod_categoria = ?");
+        $stmt = $pdo->prepare("DELETE FROM materia WHERE cod_materia = ?");
         $stmt->execute([$id]);
         
         header('Location: index.php?accion=crud_materias');
@@ -1062,11 +926,11 @@ switch ($accion) {
             exit;
         }
         
-        $codigo = $_POST['codigo'] ?? '';
+        $nombre = $_POST['nombre'] ?? '';
         $descripcion = $_POST['descripcion'] ?? '';
         
-        $stmt = $pdo->prepare("INSERT INTO grado (cod_grado, descripcion) VALUES (?, ?)");
-        $stmt->execute([$codigo, $descripcion]);
+        $stmt = $pdo->prepare("INSERT INTO grado (nom_grado, descripcion_grado) VALUES (?, ?)");
+        $stmt->execute([$nombre, $descripcion]);
         
         header('Location: index.php?accion=crud_grados');
         exit;
@@ -1079,10 +943,11 @@ switch ($accion) {
         }
         
         $id = $_POST['id'] ?? 0;
+        $nombre = $_POST['nombre'] ?? '';
         $descripcion = $_POST['descripcion'] ?? '';
         
-        $stmt = $pdo->prepare("UPDATE grado SET descripcion = ? WHERE cod_grado = ?");
-        $stmt->execute([$descripcion, $id]);
+        $stmt = $pdo->prepare("UPDATE grado SET nom_grado = ?, descripcion_grado = ? WHERE cod_grado = ?");
+        $stmt->execute([$nombre, $descripcion, $id]);
         
         header('Location: index.php?accion=crud_grados');
         exit;
@@ -1412,27 +1277,6 @@ switch ($accion) {
         exit;
         break;
     
-    case 'qr_generar_masivo_todos_acudientes':
-        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
-            header('Location: index.php?accion=login');
-            exit;
-        }
-        
-        require_once '../src/controllers/QRSystemController.php';
-        $qrSystem = new QRSystemController($pdo);
-        
-        $resultado = $qrSystem->generarMasivo('todos_acudientes', null);
-        
-        if ($resultado['success']) {
-            $_SESSION['mensaje_exito'] = $resultado['message'];
-        } else {
-            $_SESSION['mensaje_error'] = $resultado['message'];
-        }
-        
-        header('Location: index.php?accion=qr_dashboard');
-        exit;
-        break;
-    
     case 'qr_generar_masivo_todos_eventos':
         if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
             header('Location: index.php?accion=login');
@@ -1544,7 +1388,7 @@ switch ($accion) {
             $_SESSION['mensaje_error'] = $resultado['message'];
         }
         
-        header('Location: index.php?accion=qr_dashboard');
+        header('Location: index.php?accion=qr_generar');
         exit;
         break;
     

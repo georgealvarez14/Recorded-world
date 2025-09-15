@@ -198,3 +198,4 @@ try {
     echo "📁 Archivo: " . $e->getFile() . "\n";
 }
 ?>
+
