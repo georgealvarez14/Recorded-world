@@ -78,10 +78,16 @@ class QRController {
             $rutaCompleta = $this->uploadPath . 'personas/' . $nombreArchivo;
             
             // Generar QR usando SimpleSoftwareIO
-            $qrCode = QrCodeFacade::format('png')
-                ->size(300)
-                ->margin(2)
-                ->generate(json_encode($contenido, JSON_UNESCAPED_UNICODE));
+            // Generar QR usando API online como fallback
+            $qrData = json_encode($contenido, JSON_UNESCAPED_UNICODE);
+            $qrUrl = "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=" . urlencode($qrData);
+            
+            // Obtener el contenido del QR desde la API
+            $qrCode = file_get_contents($qrUrl);
+            
+            if ($qrCode === false) {
+                throw new Exception("Error al generar QR desde API");
+            }
             
             // Guardar archivo
             file_put_contents($rutaCompleta, $qrCode);
@@ -141,10 +147,16 @@ class QRController {
             $rutaCompleta = $this->uploadPath . 'eventos/' . $nombreArchivo;
             
             // Generar QR usando SimpleSoftwareIO
-            $qrCode = QrCodeFacade::format('png')
-                ->size(300)
-                ->margin(2)
-                ->generate(json_encode($contenido, JSON_UNESCAPED_UNICODE));
+            // Generar QR usando API online como fallback
+            $qrData = json_encode($contenido, JSON_UNESCAPED_UNICODE);
+            $qrUrl = "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=" . urlencode($qrData);
+            
+            // Obtener el contenido del QR desde la API
+            $qrCode = file_get_contents($qrUrl);
+            
+            if ($qrCode === false) {
+                throw new Exception("Error al generar QR desde API");
+            }
             
             // Guardar archivo
             file_put_contents($rutaCompleta, $qrCode);

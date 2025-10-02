@@ -1,0 +1,355 @@
+/**
+ * Estilos específicos para el apartado de acudiente
+ * Proporciona una experiencia visual consistente y atractiva
+ */
+
+/* Variables de color específicas para acudientes */
+:root {
+    --acudiente-primary: #ffc107;
+    --acudiente-secondary: #ff8c00;
+    --acudiente-success: #28a745;
+    --acudiente-info: #17a2b8;
+    --acudiente-warning: #ffc107;
+    --acudiente-danger: #dc3545;
+    --acudiente-light: #f8f9fa;
+    --acudiente-dark: #343a40;
+}
+
+/* Navegación específica para acudientes */
+.navbar-acudiente {
+    background: linear-gradient(135deg, var(--acudiente-primary), var(--acudiente-secondary)) !important;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+}
+
+.navbar-acudiente .navbar-brand {
+    font-weight: 600;
+    font-size: 1.2rem;
+}
+
+.navbar-acudiente .nav-link {
+    font-weight: 500;
+    transition: all 0.3s ease;
+}
+
+.navbar-acudiente .nav-link:hover {
+    background-color: rgba(255,255,255,0.1);
+    border-radius: 5px;
+}
+
+/* Cards específicas para acudientes */
+.card-acudiente {
+    border: none;
+    border-radius: 15px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.card-acudiente:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+}
+
+.card-acudiente .card-header {
+    background: linear-gradient(135deg, var(--acudiente-primary), var(--acudiente-secondary));
+    color: white;
+    border-radius: 15px 15px 0 0;
+    font-weight: 600;
+}
+
+/* Estadísticas específicas */
+.stats-card-acudiente {
+    background: linear-gradient(135deg, var(--acudiente-primary), var(--acudiente-secondary));
+    color: white;
+    border-radius: 15px;
+    padding: 25px;
+    text-align: center;
+    transition: transform 0.3s ease;
+}
+
+.stats-card-acudiente:hover {
+    transform: scale(1.05);
+}
+
+.stats-card-acudiente i {
+    font-size: 2.5rem;
+    margin-bottom: 15px;
+    opacity: 0.8;
+}
+
+.stats-card-acudiente h3 {
+    font-size: 2.5rem;
+    font-weight: 700;
+    margin-bottom: 5px;
+}
+
+/* Tarjetas de estudiantes */
+.student-card-acudiente {
+    background: white;
+    border-radius: 15px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    transition: all 0.3s ease;
+    border-left: 4px solid var(--acudiente-primary);
+}
+
+.student-card-acudiente:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+    border-left-color: var(--acudiente-secondary);
+}
+
+.student-avatar {
+    width: 60px;
+    height: 60px;
+    background: linear-gradient(135deg, var(--acudiente-primary), var(--acudiente-secondary));
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 1.5rem;
+    margin-right: 15px;
+}
+
+/* Eventos específicos */
+.event-card-acudiente {
+    background: white;
+    border-radius: 15px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    transition: all 0.3s ease;
+    border-left: 4px solid var(--acudiente-info);
+}
+
+.event-card-acudiente:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+}
+
+.event-header-acudiente {
+    border-bottom: 2px solid #f8f9fa;
+    padding-bottom: 15px;
+    margin-bottom: 15px;
+}
+
+/* Badges de asistencia */
+.attendance-badge {
+    padding: 8px 15px;
+    border-radius: 25px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.attendance-present {
+    background: var(--acudiente-success);
+    color: white;
+}
+
+.attendance-absent {
+    background: var(--acudiente-danger);
+    color: white;
+}
+
+.attendance-pending {
+    background: var(--acudiente-warning);
+    color: var(--acudiente-dark);
+}
+
+/* Botones específicos para acudientes */
+.btn-acudiente {
+    background: linear-gradient(135deg, var(--acudiente-primary), var(--acudiente-secondary));
+    border: none;
+    color: white;
+    font-weight: 600;
+    padding: 10px 25px;
+    border-radius: 25px;
+    transition: all 0.3s ease;
+}
+
+.btn-acudiente:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 15px rgba(255,193,7,0.4);
+    color: white;
+}
+
+.btn-acudiente-outline {
+    border: 2px solid var(--acudiente-primary);
+    color: var(--acudiente-primary);
+    background: transparent;
+    font-weight: 600;
+    padding: 8px 20px;
+    border-radius: 25px;
+    transition: all 0.3s ease;
+}
+
+.btn-acudiente-outline:hover {
+    background: var(--acudiente-primary);
+    color: white;
+    transform: translateY(-2px);
+}
+
+/* Tablas específicas */
+.table-acudiente {
+    border-radius: 15px;
+    overflow: hidden;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+}
+
+.table-acudiente thead {
+    background: linear-gradient(135deg, var(--acudiente-primary), var(--acudiente-secondary));
+    color: white;
+}
+
+.table-acudiente tbody tr {
+    transition: background-color 0.3s ease;
+}
+
+.table-acudiente tbody tr:hover {
+    background-color: rgba(255,193,7,0.1);
+}
+
+/* Formularios específicos */
+.form-acudiente .form-control {
+    border-radius: 10px;
+    border: 2px solid #e9ecef;
+    transition: all 0.3s ease;
+}
+
+.form-acudiente .form-control:focus {
+    border-color: var(--acudiente-primary);
+    box-shadow: 0 0 0 0.2rem rgba(255,193,7,0.25);
+}
+
+.form-acudiente .form-label {
+    font-weight: 600;
+    color: var(--acudiente-dark);
+}
+
+/* Pestañas específicas */
+.nav-tabs-acudiente .nav-link {
+    border-radius: 10px 10px 0 0;
+    border: none;
+    color: var(--acudiente-dark);
+    font-weight: 600;
+    transition: all 0.3s ease;
+}
+
+.nav-tabs-acudiente .nav-link.active {
+    background: linear-gradient(135deg, var(--acudiente-primary), var(--acudiente-secondary));
+    color: white;
+}
+
+.nav-tabs-acudiente .nav-link:hover {
+    background-color: rgba(255,193,7,0.1);
+}
+
+/* Alertas específicas */
+.alert-acudiente {
+    border-radius: 15px;
+    border: none;
+    font-weight: 500;
+}
+
+.alert-acudiente-success {
+    background: linear-gradient(135deg, #d4edda, #c3e6cb);
+    color: #155724;
+}
+
+.alert-acudiente-danger {
+    background: linear-gradient(135deg, #f8d7da, #f5c6cb);
+    color: #721c24;
+}
+
+.alert-acudiente-info {
+    background: linear-gradient(135deg, #d1ecf1, #bee5eb);
+    color: #0c5460;
+}
+
+/* Responsive específico */
+@media (max-width: 768px) {
+    .stats-card-acudiente {
+        margin-bottom: 15px;
+    }
+    
+    .student-card-acudiente {
+        margin-bottom: 15px;
+    }
+    
+    .event-card-acudiente {
+        margin-bottom: 15px;
+    }
+    
+    .navbar-acudiente .navbar-nav {
+        text-align: center;
+    }
+    
+    .navbar-acudiente .dropdown-menu {
+        text-align: left;
+    }
+}
+
+/* Animaciones específicas */
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(30px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.fade-in-up {
+    animation: fadeInUp 0.6s ease-out;
+}
+
+/* Iconos específicos */
+.icon-acudiente {
+    color: var(--acudiente-primary);
+    font-size: 1.2rem;
+}
+
+.icon-acudiente-lg {
+    color: var(--acudiente-primary);
+    font-size: 2rem;
+}
+
+/* Breadcrumb específico */
+.breadcrumb-acudiente {
+    background: var(--acudiente-light);
+    border-radius: 10px;
+    padding: 10px 20px;
+}
+
+.breadcrumb-acudiente .breadcrumb-item a {
+    color: var(--acudiente-primary);
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.breadcrumb-acudiente .breadcrumb-item a:hover {
+    color: var(--acudiente-secondary);
+}
+
+/* Footer específico */
+.footer-acudiente {
+    background: linear-gradient(135deg, var(--acudiente-dark), #495057);
+    color: white;
+    padding: 30px 0;
+    margin-top: 50px;
+}
+
+.footer-acudiente a {
+    color: var(--acudiente-primary);
+    text-decoration: none;
+    transition: color 0.3s ease;
+}
+
+.footer-acudiente a:hover {
+    color: var(--acudiente-secondary);
+}

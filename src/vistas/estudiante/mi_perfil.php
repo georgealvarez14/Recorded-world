@@ -43,16 +43,18 @@
 
         <!-- Mensajes -->
         <?php if (isset($_SESSION['success'])): ?>
-            <div class="alert alert-success alert-dismissible fade show" role="alert">
-                ✅ <?php echo $_SESSION['success']; ?>
+            <div class="alert alert-success-face alert-with-face alert-dismissible fade show" role="alert">
+                <span class="face-icon face-happy">😊</span>
+                <span><?php echo $_SESSION['success']; ?></span>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
             <?php unset($_SESSION['success']); ?>
         <?php endif; ?>
 
         <?php if (isset($_SESSION['error'])): ?>
-            <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                ❌ <?php echo $_SESSION['error']; ?>
+            <div class="alert alert-danger-face alert-with-face alert-dismissible fade show" role="alert">
+                <span class="face-icon face-sad">😢</span>
+                <span><?php echo $_SESSION['error']; ?></span>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
             <?php unset($_SESSION['error']); ?>

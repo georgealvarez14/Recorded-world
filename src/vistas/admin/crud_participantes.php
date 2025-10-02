@@ -36,7 +36,7 @@ $sql = "
            e.nom_evento, e.fecha_inicio, e.hora, e.ubicacion,
            g.descripcion as nombre_grado
     FROM participante par
-    LEFT JOIN persona p ON par.id_user = p.id_user
+    LEFT JOIN persona p ON par.id_user COLLATE latin1_swedish_ci = p.id_user COLLATE latin1_swedish_ci
     LEFT JOIN evento e ON par.cod_evento = e.cod_evento
     LEFT JOIN grado g ON p.cod_grado = g.cod_grado
     WHERE " . implode(" AND ", $where_conditions) . "

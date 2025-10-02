@@ -11,6 +11,43 @@ try {
     die("Error de conexión: " . $e->getMessage());
 }
 
+// Función para manejar la subida de fotos
+function handlePhotoUpload($file, $persona_id) {
+    // Validar archivo
+    if ($file['error'] !== UPLOAD_ERR_OK) {
+        throw new Exception('Error al subir el archivo');
+    }
+    
+    // Validar tipo de archivo
+    $allowed_types = ['image/jpeg', 'image/png', 'image/gif'];
+    if (!in_array($file['type'], $allowed_types)) {
+        throw new Exception('Solo se permiten archivos JPG, PNG y GIF');
+    }
+    
+    // Validar tamaño (5MB máximo)
+    if ($file['size'] > 5 * 1024 * 1024) {
+        throw new Exception('El archivo excede el tamaño máximo de 5MB');
+    }
+    
+    // Crear directorio de uploads si no existe
+    $upload_dir = 'uploads/';
+    if (!file_exists($upload_dir)) {
+        mkdir($upload_dir, 0777, true);
+    }
+    
+    // Generar nombre único para el archivo
+    $file_extension = pathinfo($file['name'], PATHINFO_EXTENSION);
+    $file_name = 'persona_' . $persona_id . '_' . uniqid() . '.' . $file_extension;
+    $target_file = $upload_dir . $file_name;
+    
+    // Mover archivo
+    if (!move_uploaded_file($file['tmp_name'], $target_file)) {
+        throw new Exception('Error al guardar el archivo');
+    }
+    
+    return $target_file;
+}
+
 // Obtener la acción desde la URL
 $accion = $_GET['accion'] ?? 'inicio';
 
@@ -27,6 +64,8 @@ switch ($accion) {
                 include '../src/vistas/docente/dashboard.php';
             } elseif ($_SESSION['usuario_tipo'] === 'ACU') {
                 include '../src/vistas/acudiente/dashboard.php';
+            } elseif ($_SESSION['usuario_tipo'] === 'EST') {
+                include '../src/vistas/estudiante/dashboard.php';
             } else {
                 include '../src/vistas/dashboard.php';
             }
@@ -765,20 +804,87 @@ switch ($accion) {
             exit;
         }
         
-        $nombre = $_POST['nombre'] ?? '';
-        $email = $_POST['email'] ?? '';
-        $tipo = $_POST['tipo'] ?? '';
-        $password = $_POST['password'] ?? '123456';
-        $grupo = $_POST['grupo'] ?? null;
-        $grado = $_POST['grado'] ?? null;
-        $ciudad = $_POST['ciudad'] ?? null;
-        $telefono = $_POST['telefono'] ?? null;
-        
-        $stmt = $pdo->prepare("INSERT INTO persona (nom_user, correo_user, contrasena_user, tipo_persona, grupo, cod_grado, ciudad, telef_user) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-        $stmt->execute([$nombre, $email, $password, $tipo, $grupo, $grado, $ciudad, $telefono]);
-        
-        header('Location: index.php?accion=crud_personas');
-        exit;
+        try {
+            $nombre = trim($_POST['nombre'] ?? '');
+            $email = trim($_POST['email'] ?? '');
+            $tipo = $_POST['tipo'] ?? '';
+            $password = $_POST['password'] ?? '123456';
+            $grupo = !empty($_POST['grupo']) ? $_POST['grupo'] : null;
+            $grado = !empty($_POST['grado']) ? $_POST['grado'] : null;
+            $ciudad = !empty($_POST['ciudad']) ? $_POST['ciudad'] : null;
+            $telefono = !empty($_POST['telefono']) ? $_POST['telefono'] : null;
+            
+            // Validaciones básicas
+            if (empty($nombre) || empty($email) || empty($tipo)) {
+                $_SESSION['error'] = 'Por favor, complete todos los campos obligatorios.';
+                header('Location: index.php?accion=crear_persona_admin');
+                exit;
+            }
+            
+            // Validar email
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $_SESSION['error'] = 'Por favor, ingrese un email válido.';
+                header('Location: index.php?accion=crear_persona_admin');
+                exit;
+            }
+            
+            // Verificar si el email ya existe
+            $stmt = $pdo->prepare("SELECT COUNT(*) FROM persona WHERE correo_user = ?");
+            $stmt->execute([$email]);
+            if ($stmt->fetchColumn() > 0) {
+                $_SESSION['error'] = 'El email ya está registrado en el sistema.';
+                header('Location: index.php?accion=crear_persona_admin');
+                exit;
+            }
+            
+            // Validar que el grado existe si se proporciona
+            if (!empty($grado)) {
+                $stmt = $pdo->prepare("SELECT COUNT(*) FROM grado WHERE cod_grado = ?");
+                $stmt->execute([$grado]);
+                if ($stmt->fetchColumn() == 0) {
+                    $_SESSION['error'] = 'El grado seleccionado no existe.';
+                    header('Location: index.php?accion=crear_persona_admin');
+                    exit;
+                }
+            }
+            
+            // Validar que la ciudad existe si se proporciona
+            if (!empty($ciudad)) {
+                $stmt = $pdo->prepare("SELECT COUNT(*) FROM ciudad WHERE cod_ciudad = ?");
+                $stmt->execute([$ciudad]);
+                if ($stmt->fetchColumn() == 0) {
+                    $_SESSION['error'] = 'La ciudad seleccionada no existe.';
+                    header('Location: index.php?accion=crear_persona_admin');
+                    exit;
+                }
+            }
+            
+            // Obtener el siguiente ID disponible
+            $stmt = $pdo->query("SELECT MAX(id_user) as max_id FROM persona");
+            $result = $stmt->fetch();
+            $next_id = ($result['max_id'] ?? 0) + 1;
+            
+            // Manejar la subida de foto
+            $foto_persona = null;
+            if (isset($_FILES['foto_persona']) && $_FILES['foto_persona']['error'] === UPLOAD_ERR_OK) {
+                $foto_persona = handlePhotoUpload($_FILES['foto_persona'], $next_id);
+            }
+            
+            // Insertar la persona con ID específico
+            $stmt = $pdo->prepare("INSERT INTO persona (id_user, nom_user, correo_user, contrasena_user, tipo_persona, grupo, cod_grado, ciudad, telef_user, foto_persona, fecha_creacion) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
+            $stmt->execute([$next_id, $nombre, $email, $password, $tipo, $grupo, $grado, $ciudad, $telefono, $foto_persona]);
+            
+            $_SESSION['success'] = 'Persona creada exitosamente.';
+            header('Location: index.php?accion=crud_personas');
+            exit;
+            
+        } catch (Exception $e) {
+            error_log("Error creando persona: " . $e->getMessage());
+            error_log("Valores enviados - ID: $next_id, Nombre: $nombre, Email: $email, Tipo: $tipo, Grado: " . ($grado ?? 'NULL') . ", Ciudad: " . ($ciudad ?? 'NULL'));
+            $_SESSION['error'] = 'Error al crear la persona: ' . $e->getMessage();
+            header('Location: index.php?accion=crear_persona_admin');
+            exit;
+        }
         break;
     
     case 'actualizar_persona_admin':
@@ -787,33 +893,82 @@ switch ($accion) {
             exit;
         }
         
-        $id = $_POST['id'] ?? 0;
-        $nombre = $_POST['nombre'] ?? '';
-        $email = $_POST['email'] ?? '';
-        $tipo = $_POST['tipo'] ?? '';
-        $grupo = $_POST['grupo'] ?? null;
-        $grado = $_POST['grado'] ?? null;
-        $ciudad = $_POST['ciudad'] ?? null;
-        $telefono = $_POST['telefono'] ?? null;
-        
-        $stmt = $pdo->prepare("UPDATE persona SET nom_user = ?, correo_user = ?, tipo_persona = ?, grupo = ?, cod_grado = ?, ciudad = ?, telef_user = ? WHERE id_user = ?");
-        $stmt->execute([$nombre, $email, $tipo, $grupo, $grado, $ciudad, $telefono, $id]);
-        
-        header('Location: index.php?accion=crud_personas');
-        exit;
-        break;
-    
-    case 'eliminar_persona_admin':
-        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
-            header('Location: index.php?accion=login');
+        try {
+            $id = $_POST['id'] ?? 0;
+            $nombre = trim($_POST['nombre'] ?? '');
+            $email = trim($_POST['email'] ?? '');
+            $tipo = $_POST['tipo'] ?? '';
+            $grupo = !empty($_POST['grupo']) ? $_POST['grupo'] : null;
+            $grado = !empty($_POST['grado']) ? $_POST['grado'] : null;
+            $ciudad = !empty($_POST['ciudad']) ? $_POST['ciudad'] : null;
+            $telefono = !empty($_POST['telefono']) ? $_POST['telefono'] : null;
+            
+            // Validaciones básicas
+            if (empty($nombre) || empty($email) || empty($tipo) || empty($id)) {
+                $_SESSION['error'] = 'Por favor, complete todos los campos obligatorios.';
+                header('Location: index.php?accion=crud_personas');
+                exit;
+            }
+            
+            // Validar email
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $_SESSION['error'] = 'Por favor, ingrese un email válido.';
+                header('Location: index.php?accion=crud_personas');
+                exit;
+            }
+            
+            // Verificar si el email ya existe (excluyendo el usuario actual)
+            $stmt = $pdo->prepare("SELECT COUNT(*) FROM persona WHERE correo_user = ? AND id_user != ?");
+            $stmt->execute([$email, $id]);
+            if ($stmt->fetchColumn() > 0) {
+                $_SESSION['error'] = 'El email ya está registrado por otro usuario.';
+                header('Location: index.php?accion=crud_personas');
+                exit;
+            }
+            
+            // Validar que el grado existe si se proporciona
+            if (!empty($grado)) {
+                $stmt = $pdo->prepare("SELECT COUNT(*) FROM grado WHERE cod_grado = ?");
+                $stmt->execute([$grado]);
+                if ($stmt->fetchColumn() == 0) {
+                    $_SESSION['error'] = 'El grado seleccionado no existe.';
+                    header('Location: index.php?accion=crud_personas');
+                    exit;
+                }
+            }
+            
+            // Validar que la ciudad existe si se proporciona
+            if (!empty($ciudad)) {
+                $stmt = $pdo->prepare("SELECT COUNT(*) FROM ciudad WHERE cod_ciudad = ?");
+                $stmt->execute([$ciudad]);
+                if ($stmt->fetchColumn() == 0) {
+                    $_SESSION['error'] = 'La ciudad seleccionada no existe.';
+                    header('Location: index.php?accion=crud_personas');
+                    exit;
+                }
+            }
+            
+            // Actualizar la persona
+            $stmt = $pdo->prepare("UPDATE persona SET nom_user = ?, correo_user = ?, tipo_persona = ?, grupo = ?, cod_grado = ?, ciudad = ?, telef_user = ? WHERE id_user = ?");
+            $stmt->execute([$nombre, $email, $tipo, $grupo, $grado, $ciudad, $telefono, $id]);
+            
+            $_SESSION['success'] = 'Persona actualizada exitosamente.';
+            header('Location: index.php?accion=crud_personas');
+            exit;
+            
+        } catch (Exception $e) {
+            error_log("Error actualizando persona: " . $e->getMessage());
+            error_log("Valores enviados - ID: $id, Nombre: $nombre, Email: $email, Tipo: $tipo, Grado: " . ($grado ?? 'NULL') . ", Ciudad: " . ($ciudad ?? 'NULL'));
+            $_SESSION['error'] = 'Error al actualizar la persona: ' . $e->getMessage();
+            header('Location: index.php?accion=crud_personas');
             exit;
         }
-        
-        $id = $_GET['id'] ?? 0;
-        $stmt = $pdo->prepare("DELETE FROM persona WHERE id_user = ?");
-        $stmt->execute([$id]);
-        
-        header('Location: index.php?accion=crud_personas');
+        break;
+    
+    // FUNCIONALIDAD DE ELIMINACIÓN DESHABILITADA POR SEGURIDAD
+    case 'eliminar_persona_admin':
+        $_SESSION['mensaje_error'] = 'La funcionalidad de eliminación de personas ha sido deshabilitada por seguridad.';
+        header('Location: index.php?accion=inicio');
         exit;
         break;
     
@@ -1211,6 +1366,204 @@ switch ($accion) {
         include '../src/vistas/docente/registrar_asistencia_estudiante.php';
         break;
     
+    // === FUNCIONALIDADES DE ESTUDIANTE ===
+    case 'dashboard_estudiante':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'EST') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        include '../src/vistas/estudiante/dashboard.php';
+        break;
+    
+    case 'mis_eventos':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'EST') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        include '../src/vistas/estudiante/mis_eventos.php';
+        break;
+    
+    case 'eventos_disponibles':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'EST') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        include '../src/vistas/estudiante/eventos_disponibles.php';
+        break;
+    
+    
+    case 'mi_perfil':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'EST') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        include '../src/vistas/estudiante/mi_perfil.php';
+        break;
+    
+    case 'mi_asistencia':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'EST') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        include '../src/vistas/estudiante/mi_asistencia.php';
+        break;
+    
+    case 'mi_historial':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'EST') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        include '../src/vistas/estudiante/mi_historial.php';
+        break;
+    
+    case 'mis_certificados':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'EST') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        include '../src/vistas/estudiante/mis_certificados.php';
+        break;
+    
+    case 'mi_qr':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'EST') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        include '../src/vistas/estudiante/mi_qr.php';
+        break;
+    
+    case 'ayuda_estudiante':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'EST') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        include '../src/vistas/estudiante/ayuda_estudiante.php';
+        break;
+    
+    case 'inscribirse_evento':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'EST') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        $evento_id = $_GET['id'] ?? '';
+        if ($evento_id) {
+            try {
+                // Verificar si ya está inscrito
+                $stmt = $pdo->prepare("SELECT COUNT(*) as total FROM participante WHERE id_user = ? AND cod_evento = ?");
+                $stmt->execute([$_SESSION['usuario_id'], $evento_id]);
+                $ya_inscrito = $stmt->fetch()['total'] > 0;
+                
+                if (!$ya_inscrito) {
+                    // Inscribir al estudiante
+                    $stmt = $pdo->prepare("INSERT INTO participante (id_user, cod_evento) VALUES (?, ?)");
+                    $stmt->execute([$_SESSION['usuario_id'], $evento_id]);
+                    $_SESSION['success'] = 'Te has inscrito exitosamente en el evento';
+                } else {
+                    $_SESSION['error'] = 'Ya estás inscrito en este evento';
+                }
+            } catch (Exception $e) {
+                $_SESSION['error'] = 'Error al inscribirse: ' . $e->getMessage();
+            }
+        }
+        
+        header('Location: index.php?accion=eventos_disponibles');
+        exit;
+        break;
+    
+    case 'cancelar_inscripcion':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'EST') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        $evento_id = $_GET['id'] ?? '';
+        if ($evento_id) {
+            try {
+                $stmt = $pdo->prepare("DELETE FROM participante WHERE id_user = ? AND cod_evento = ?");
+                $stmt->execute([$_SESSION['usuario_id'], $evento_id]);
+                $_SESSION['success'] = 'Has cancelado tu inscripción exitosamente';
+            } catch (Exception $e) {
+                $_SESSION['error'] = 'Error al cancelar inscripción: ' . $e->getMessage();
+            }
+        }
+        
+        header('Location: index.php?accion=eventos_disponibles');
+        exit;
+        break;
+    
+    
+    
+    case 'actualizar_perfil_estudiante':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'EST') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        try {
+            $estudiante_id = $_SESSION['usuario_id'];
+            $nom_user = $_POST['nombre'] ?? '';
+            $correo_user = $_POST['email'] ?? '';
+            $telef_user = $_POST['telefono'] ?? null;
+            $ciudad = $_POST['ciudad'] ?? null;
+            $password = $_POST['password'] ?? '';
+            $confirm_password = $_POST['confirm_password'] ?? '';
+            
+            // Validar contraseña si se proporciona
+            if ($password && $password !== $confirm_password) {
+                $_SESSION['error'] = 'Las contraseñas no coinciden';
+                header('Location: index.php?accion=mi_perfil');
+                exit;
+            }
+            
+            // Actualizar datos básicos
+            if ($password) {
+                $stmt = $pdo->prepare("UPDATE persona SET nom_user = ?, correo_user = ?, telef_user = ?, ciudad = ?, contrasena_user = ? WHERE id_user = ? AND tipo_persona = 'EST'");
+                $stmt->execute([$nom_user, $correo_user, $telef_user, $ciudad, $password, $estudiante_id]);
+            } else {
+                $stmt = $pdo->prepare("UPDATE persona SET nom_user = ?, correo_user = ?, telef_user = ?, ciudad = ? WHERE id_user = ? AND tipo_persona = 'EST'");
+                $stmt->execute([$nom_user, $correo_user, $telef_user, $ciudad, $estudiante_id]);
+            }
+            
+            $_SESSION['usuario_nombre'] = $nom_user;
+            $_SESSION['usuario_email'] = $correo_user;
+            $_SESSION['success'] = 'Perfil actualizado exitosamente';
+            
+        } catch (Exception $e) {
+            $_SESSION['error'] = 'Error al actualizar perfil: ' . $e->getMessage();
+        }
+        
+        header('Location: index.php?accion=mi_perfil');
+        exit;
+        break;
+    
+    case 'actualizar_acudiente_estudiante':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'EST') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        try {
+            $estudiante_id = $_SESSION['usuario_id'];
+            $nom_acudiente = $_POST['nom_acudiente'] ?? '';
+            $cc_acudiente = $_POST['cc_acudiente'] ?? null;
+            $telef_acudiente = $_POST['telef_acudiente'] ?? null;
+            $telef_acudiente_dos = $_POST['telef_acudiente_dos'] ?? null;
+            $correo_acudiente = $_POST['correo_acudiente'] ?? '';
+            
+            $stmt = $pdo->prepare("UPDATE persona SET nom_acudiente = ?, cc_acudiente = ?, telef_acudiente = ?, telef_acudiente_dos = ?, correo_acudiente = ? WHERE id_user = ? AND tipo_persona = 'EST'");
+            $stmt->execute([$nom_acudiente, $cc_acudiente, $telef_acudiente, $telef_acudiente_dos, $correo_acudiente, $estudiante_id]);
+            
+            $_SESSION['success'] = 'Información del acudiente actualizada exitosamente';
+            
+        } catch (Exception $e) {
+            $_SESSION['error'] = 'Error al actualizar información del acudiente: ' . $e->getMessage();
+        }
+        
+        header('Location: index.php?accion=mi_perfil');
+        exit;
+        break;
+    
     // === NUEVAS ACCIONES QR ORGANIZADAS ===
     case 'qr_generar_masivo_grado':
         if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
@@ -1334,20 +1687,20 @@ switch ($accion) {
         try {
             if ($tipo === 'EST' && $grado) {
                 $stmt = $pdo->prepare("
-                    SELECT p.id_user, p.nombre_user, p.apellido_user, p.correo_user, p.telefono_user, p.tipo_persona, g.nombre_grado
+                    SELECT p.id_user, p.nom_user as nombre_user, '' as apellido_user, p.correo_user, p.telef_user as telefono_user, p.tipo_persona, g.descripcion as nombre_grado
                     FROM persona p 
-                    LEFT JOIN grado g ON p.id_grado = g.id_grado
-                    WHERE p.tipo_persona = 'EST' AND p.id_grado = ?
-                    ORDER BY p.nombre_user, p.apellido_user
+                    LEFT JOIN grado g ON p.cod_grado = g.cod_grado
+                    WHERE p.tipo_persona = 'EST' AND p.cod_grado = ?
+                    ORDER BY p.nom_user
                 ");
                 $stmt->execute([$grado]);
             } else {
                 $stmt = $pdo->prepare("
-                    SELECT p.id_user, p.nombre_user, p.apellido_user, p.correo_user, p.telefono_user, p.tipo_persona, g.nombre_grado
+                    SELECT p.id_user, p.nom_user as nombre_user, '' as apellido_user, p.correo_user, p.telef_user as telefono_user, p.tipo_persona, g.descripcion as nombre_grado
                     FROM persona p 
-                    LEFT JOIN grado g ON p.id_grado = g.id_grado
+                    LEFT JOIN grado g ON p.cod_grado = g.cod_grado
                     WHERE p.tipo_persona = ?
-                    ORDER BY p.nombre_user, p.apellido_user
+                    ORDER BY p.nom_user
                 ");
                 $stmt->execute([$tipo]);
             }

@@ -22,7 +22,7 @@ class ParticipanteController {
                        e.nom_evento, e.fecha_inicio, e.hora, e.ubicacion,
                        g.descripcion as nombre_grado
                 FROM participante par
-                LEFT JOIN persona p ON par.id_user = p.id_user
+                LEFT JOIN persona p ON par.id_user COLLATE latin1_swedish_ci = p.id_user COLLATE latin1_swedish_ci
                 LEFT JOIN evento e ON par.cod_evento = e.cod_evento
                 LEFT JOIN grado g ON p.cod_grado = g.cod_grado
                 ORDER BY e.fecha_inicio DESC, p.nom_user
@@ -46,7 +46,7 @@ class ParticipanteController {
                 SELECT par.*, p.nom_user, p.correo_user, p.tipo_persona, p.telef_user,
                        g.descripcion as nombre_grado
                 FROM participante par
-                LEFT JOIN persona p ON par.id_user = p.id_user
+                LEFT JOIN persona p ON par.id_user COLLATE latin1_swedish_ci = p.id_user COLLATE latin1_swedish_ci
                 LEFT JOIN grado g ON p.cod_grado = g.cod_grado
                 WHERE par.cod_evento = ?
                 ORDER BY p.nom_user
@@ -174,7 +174,7 @@ class ParticipanteController {
             $sql = "
                 SELECT p.tipo_persona, COUNT(*) as total
                 FROM participante par
-                LEFT JOIN persona p ON par.id_user = p.id_user
+                LEFT JOIN persona p ON par.id_user COLLATE latin1_swedish_ci = p.id_user COLLATE latin1_swedish_ci
                 GROUP BY p.tipo_persona
             ";
             $stmt = $this->pdo->query($sql);

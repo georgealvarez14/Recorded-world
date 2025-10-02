@@ -4,6 +4,9 @@
  * Diseño con botón QR individual por persona
  */
 
+// Incluir configuración de base de datos
+require_once __DIR__ . '/../../../config_simple.php';
+
 // Incluir controlador
 require_once __DIR__ . '/../../controllers/QRSystemController.php';
 $qrSystem = new QRSystemController($pdo);
@@ -417,8 +420,8 @@ $grados = $qrSystem->obtenerGrados();
                         <select class="form-select" name="grado_id" id="grado_id">
                             <option value="">Selecciona un grado...</option>
                             <?php foreach ($grados as $grado): ?>
-                                <option value="<?php echo $grado['id_grado']; ?>">
-                                    <?php echo $grado['nombre_grado']; ?>
+                                <option value="<?php echo $grado['cod_grado']; ?>">
+                                    <?php echo $grado['descripcion']; ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>

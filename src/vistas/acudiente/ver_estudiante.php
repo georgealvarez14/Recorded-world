@@ -40,12 +40,112 @@ $eventos = $acudienteController->getEventosEstudiante($estudiante_id);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Información del Estudiante - Sistema de Eventos</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="../../public/assets/css/unified-design-system.css?v=<?php echo time(); ?>" rel="stylesheet">
+    <style>
+        /* Diseño mejorado para acudiente - Colores elegantes y modernos */
+        .acudiente-theme {
+            --acudiente-primary: #2c5aa0;
+            --acudiente-secondary: #4a90e2;
+            --acudiente-accent: #7bb3f0;
+            --acudiente-gradient: linear-gradient(135deg, #2c5aa0 0%, #4a90e2 50%, #7bb3f0 100%);
+            --acudiente-gradient-hover: linear-gradient(135deg, #1e3f73 0%, #2c5aa0 50%, #4a90e2 100%);
+            --acudiente-shadow: 0 15px 35px rgba(44, 90, 160, 0.3);
+            --acudiente-glow: 0 0 20px rgba(44, 90, 160, 0.4);
+            --acudiente-bg: linear-gradient(135deg, #f8fbff 0%, #e8f4fd 100%);
+        }
+        
+        .acudiente-theme body {
+            background: var(--acudiente-bg) !important;
+            min-height: 100vh;
+        }
+        
+        .acudiente-theme .navbar-unified {
+            background: var(--acudiente-gradient) !important;
+            box-shadow: var(--acudiente-shadow);
+            border-bottom: 3px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .acudiente-theme .navbar-unified .navbar-brand {
+            color: white !important;
+            font-weight: 700;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        
+        .acudiente-theme .card-unified {
+            background: white;
+            border-radius: 20px;
+            border: none;
+            box-shadow: 0 10px 30px rgba(44, 90, 160, 0.1);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .acudiente-theme .card-unified::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: var(--acudiente-gradient);
+        }
+        
+        .acudiente-theme .card-unified:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 35px rgba(44, 90, 160, 0.15);
+        }
+        
+        .acudiente-theme .card-unified .card-header {
+            background: var(--acudiente-gradient);
+            color: white;
+            border: none;
+            padding: 1.5rem;
+            font-weight: 600;
+            border-radius: 20px 20px 0 0;
+        }
+        
+        .acudiente-theme .card-unified .card-body {
+            padding: 2rem;
+        }
+        
+        .acudiente-theme .btn-warning-unified {
+            background: var(--acudiente-gradient);
+            border: none;
+            border-radius: 12px;
+            padding: 0.75rem 2rem;
+            font-weight: 600;
+            color: white;
+            box-shadow: 0 8px 20px rgba(44, 90, 160, 0.3);
+            transition: all 0.3s ease;
+        }
+        
+        .acudiente-theme .btn-warning-unified:hover {
+            background: var(--acudiente-gradient-hover);
+            box-shadow: 0 12px 25px rgba(44, 90, 160, 0.4);
+            transform: translateY(-2px);
+            color: white;
+        }
+        
+        .acudiente-theme .neon-text {
+            color: white;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        
+        .acudiente-theme .text-gradient {
+            background: var(--acudiente-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-weight: 600;
+        }
+    </style>
 </head>
-<body>
+<body class="acudiente-theme">
     <!-- Navegación -->
-    <nav class="navbar navbar-expand-lg navbar-dark bg-warning">
+    <nav class="navbar navbar-expand-lg navbar-unified">
         <div class="container">
             <a class="navbar-brand" href="index.php?accion=dashboard_acudiente">
                 <i class="fas fa-arrow-left"></i> Volver al Dashboard
@@ -63,7 +163,7 @@ $eventos = $acudienteController->getEventosEstudiante($estudiante_id);
     </nav>
 
     <!-- Contenido principal -->
-    <div class="container mt-4">
+    <div class="container main-container">
         
         <!-- Mensaje de bienvenida -->
         <div class="row mb-4">

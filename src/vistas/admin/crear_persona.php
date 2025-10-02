@@ -128,6 +128,46 @@ $ciudades = $stmt_ciudades->fetchAll();
         .conditional-fields.show {
             display: block;
         }
+
+        .photo-upload-container {
+            position: relative;
+        }
+
+        .photo-preview {
+            text-align: center;
+            padding: 1rem;
+            border: 2px dashed #dee2e6;
+            border-radius: 8px;
+            background: rgba(52, 152, 219, 0.05);
+        }
+
+        .preview-image {
+            max-width: 150px;
+            max-height: 150px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            object-fit: cover;
+        }
+
+        .form-control[type="file"] {
+            padding: 0.5rem;
+        }
+
+        .form-control[type="file"]::-webkit-file-upload-button {
+            background: linear-gradient(45deg, var(--secondary-color), #5dade2);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 0.5rem 1rem;
+            margin-right: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .form-control[type="file"]::-webkit-file-upload-button:hover {
+            background: linear-gradient(45deg, #2980b9, var(--secondary-color));
+            transform: translateY(-1px);
+        }
     </style>
 </head>
 <body>
@@ -190,7 +230,7 @@ $ciudades = $stmt_ciudades->fetchAll();
 
         <!-- Formulario -->
         <div class="form-card">
-            <form method="POST" action="index.php?accion=guardar_persona" id="personaForm">
+            <form method="POST" action="index.php?accion=guardar_persona_admin" id="personaForm" enctype="multipart/form-data">
                 <div class="row">
                     <!-- Información Básica -->
                     <div class="col-md-6">
@@ -223,6 +263,26 @@ $ciudades = $stmt_ciudades->fetchAll();
                                     </option>
                                 <?php endforeach; ?>
                             </select>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="foto_persona" class="form-label">
+                                <i class="fas fa-camera me-2"></i>Foto de Perfil
+                            </label>
+                            <div class="photo-upload-container">
+                                <input type="file" class="form-control" id="foto_persona" name="foto_persona" 
+                                       accept="image/jpeg,image/png,image/gif" onchange="previewPhoto(this)">
+                                <div class="form-text">
+                                    <i class="fas fa-info-circle me-1"></i>
+                                    Formatos permitidos: JPG, PNG, GIF. Tamaño máximo: 5MB
+                                </div>
+                                <div id="photo-preview" class="photo-preview mt-2" style="display: none;">
+                                    <img id="preview-img" src="" alt="Vista previa" class="preview-image">
+                                    <button type="button" class="btn btn-sm btn-danger mt-2" onclick="removePhoto()">
+                                        <i class="fas fa-trash me-1"></i>Eliminar
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     </div>
                     
@@ -305,11 +365,52 @@ $ciudades = $stmt_ciudades->fetchAll();
             }
         }
 
+        // Función para mostrar vista previa de la foto
+        function previewPhoto(input) {
+            const file = input.files[0];
+            const preview = document.getElementById('photo-preview');
+            const previewImg = document.getElementById('preview-img');
+            
+            if (file) {
+                // Validar tipo de archivo
+                const allowedTypes = ['image/jpeg', 'image/png', 'image/gif'];
+                if (!allowedTypes.includes(file.type)) {
+                    alert('Solo se permiten archivos JPG, PNG y GIF.');
+                    input.value = '';
+                    return;
+                }
+                
+                // Validar tamaño (5MB máximo)
+                if (file.size > 5 * 1024 * 1024) {
+                    alert('El archivo excede el tamaño máximo de 5MB.');
+                    input.value = '';
+                    return;
+                }
+                
+                // Mostrar vista previa
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    previewImg.src = e.target.result;
+                    preview.style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            } else {
+                preview.style.display = 'none';
+            }
+        }
+        
+        // Función para eliminar foto
+        function removePhoto() {
+            document.getElementById('foto_persona').value = '';
+            document.getElementById('photo-preview').style.display = 'none';
+        }
+
         // Validación del formulario
         document.getElementById('personaForm').addEventListener('submit', function(e) {
             const nombre = document.getElementById('nombre').value.trim();
             const email = document.getElementById('email').value.trim();
             const tipo = document.getElementById('tipo').value;
+            const foto = document.getElementById('foto_persona').files[0];
             
             if (!nombre || !email || !tipo) {
                 e.preventDefault();
@@ -323,6 +424,22 @@ $ciudades = $stmt_ciudades->fetchAll();
                 e.preventDefault();
                 alert('Por favor, ingrese un email válido.');
                 return false;
+            }
+            
+            // Validar foto si se seleccionó
+            if (foto) {
+                const allowedTypes = ['image/jpeg', 'image/png', 'image/gif'];
+                if (!allowedTypes.includes(foto.type)) {
+                    e.preventDefault();
+                    alert('Solo se permiten archivos JPG, PNG y GIF para la foto.');
+                    return false;
+                }
+                
+                if (foto.size > 5 * 1024 * 1024) {
+                    e.preventDefault();
+                    alert('La foto excede el tamaño máximo de 5MB.');
+                    return false;
+                }
             }
         });
     </script>

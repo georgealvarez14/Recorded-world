@@ -58,7 +58,9 @@
                                 <strong>Admin:</strong> admin@test.com / 123456<br>
                                 <strong>Docente:</strong> docente@test.com / 123456<br>
                                 <strong>Estudiante:</strong> estudiante@test.com / 123456<br>
-                                <strong>Acudiente:</strong> acudiente@test.com / 123456
+                                <strong>Acudiente:</strong> maria@mail.com / pass123<br>
+                                <strong>Acudiente 2:</strong> lauraperez102@mail.com / pass789<br>
+                                <strong>Acudiente 3:</strong> roberto@mail.com / acu105
                             </small>
                         </div>
                     </div>

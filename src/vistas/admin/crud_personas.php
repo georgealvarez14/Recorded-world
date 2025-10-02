@@ -41,13 +41,25 @@ $sql = "
     LIMIT 100
 ";
 
-$stmt = $pdo->prepare($sql);
-$stmt->execute($params);
-$personas = $stmt->fetchAll();
+try {
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    $personas = $stmt->fetchAll();
+} catch (Exception $e) {
+    error_log("Error en crud_personas.php: " . $e->getMessage());
+    $_SESSION['mensaje_error'] = 'Error al cargar la lista de personas: ' . $e->getMessage();
+    header('Location: index.php?accion=inicio');
+    exit;
+}
 
 // Obtener grados para el filtro
-$stmt_grados = $pdo->query("SELECT * FROM grado ORDER BY descripcion");
-$grados = $stmt_grados->fetchAll();
+try {
+    $stmt_grados = $pdo->query("SELECT * FROM grado ORDER BY descripcion");
+    $grados = $stmt_grados->fetchAll();
+} catch (Exception $e) {
+    error_log("Error obteniendo grados en crud_personas.php: " . $e->getMessage());
+    $grados = [];
+}
 ?>
 
 <!DOCTYPE html>
@@ -453,10 +465,11 @@ $grados = $stmt_grados->fetchAll();
                                                     <i class="fas fa-trash ms-1"></i>
                                                 </button>
                                             <?php endif; ?>
-                                            <button type="button" class="btn btn-danger btn-action" 
-                                                    onclick="confirmarEliminar(<?php echo $persona['id_user']; ?>, '<?php echo htmlspecialchars($persona['nom_user']); ?>')"
-                                                    title="Eliminar persona">
-                                                <i class="fas fa-trash"></i>
+                                            <!-- BOTÓN DE ELIMINACIÓN DESHABILITADO POR SEGURIDAD -->
+                                            <button type="button" class="btn btn-secondary btn-action" 
+                                                    disabled
+                                                    title="Eliminación deshabilitada por seguridad">
+                                                <i class="fas fa-ban"></i>
                                             </button>
                                         </div>
                                     </td>
@@ -506,10 +519,10 @@ $grados = $stmt_grados->fetchAll();
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
+        // FUNCIÓN DE ELIMINACIÓN DESHABILITADA POR SEGURIDAD
         function confirmarEliminar(id, nombre) {
-            if (confirm(`¿Estás seguro de eliminar a "${nombre}"?\n\nEsta acción no se puede deshacer.`)) {
-                window.location.href = `index.php?accion=eliminar_persona&id=${id}`;
-            }
+            alert('La funcionalidad de eliminación de personas ha sido deshabilitada por seguridad.');
+            return false;
         }
 
         function confirmarEliminarQR(id, nombre) {
