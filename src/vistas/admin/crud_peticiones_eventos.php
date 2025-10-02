@@ -35,8 +35,8 @@ if (!empty($materia)) {
 $sql = "
     SELECT pe.*, p.nom_user as docente_nombre, m.descripcion as materia_nombre
     FROM peticiones_evento pe
-    LEFT JOIN persona p ON pe.docente_id COLLATE latin1_swedish_ci = p.id_user COLLATE latin1_swedish_ci
-    LEFT JOIN materias m ON pe.materia = m.cod_categoria
+    LEFT JOIN persona p ON CONVERT(pe.docente_id USING utf8) = CONVERT(p.id_user USING utf8)
+    LEFT JOIN materias m ON CONVERT(pe.materia USING utf8) = CONVERT(m.cod_categoria USING utf8)
     WHERE " . implode(" AND ", $where_conditions) . "
     ORDER BY pe.fecha_peticion DESC
 ";

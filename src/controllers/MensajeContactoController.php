@@ -20,7 +20,7 @@ class MensajeContactoController {
             $sql = "
                 SELECT mc.*, p.nom_user as respondido_por_nombre
                 FROM mensajes_contacto mc
-                LEFT JOIN persona p ON mc.respondido_por COLLATE latin1_swedish_ci = p.nom_user COLLATE latin1_swedish_ci
+                LEFT JOIN persona p ON CONVERT(mc.respondido_por USING utf8) = CONVERT(p.nom_user USING utf8)
                 ORDER BY mc.fecha_envio DESC
             ";
             
@@ -41,7 +41,7 @@ class MensajeContactoController {
             $sql = "
                 SELECT mc.*, p.nom_user as respondido_por_nombre
                 FROM mensajes_contacto mc
-                LEFT JOIN persona p ON mc.respondido_por COLLATE latin1_swedish_ci = p.nom_user COLLATE latin1_swedish_ci
+                LEFT JOIN persona p ON CONVERT(mc.respondido_por USING utf8) = CONVERT(p.nom_user USING utf8)
                 WHERE mc.id = ?
             ";
             

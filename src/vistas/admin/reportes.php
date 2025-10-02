@@ -38,41 +38,20 @@ try {
     $stmt = $pdo->query("SELECT COUNT(*) as total FROM persona WHERE codigo_qr IS NOT NULL AND codigo_qr != ''");
     $qr_personas = $stmt->fetch()['total'];
     
-    $stmt = $pdo->query("SELECT COUNT(*) as total FROM evento WHERE codigo_qr IS NOT NULL AND codigo_qr != ''");
+    $stmt = $pdo->query("SELECT COUNT(*) as total FROM evento WHERE qr IS NOT NULL AND qr != ''");
     $qr_eventos = $stmt->fetch()['total'];
     
     // Top eventos más populares
     $stmt = $pdo->query("
         SELECT e.nom_evento, e.fecha_inicio, COUNT(p.id_user) as participantes
         FROM evento e
-        LEFT JOIN participante p ON e.cod_evento = p.cod_evento
+        LEFT JOIN participante p ON CONVERT(e.cod_evento USING utf8) = CONVERT(p.cod_evento USING utf8)
         GROUP BY e.cod_evento, e.nom_evento, e.fecha_inicio
         ORDER BY participantes DESC
         LIMIT 5
     ");
     $top_eventos = $stmt->fetchAll();
     
-    // Distribución por grados
-    $stmt = $pdo->query("
-        SELECT g.descripcion as grado, COUNT(p.id_user) as total
-        FROM grado g
-        LEFT JOIN persona p ON g.cod_grado = p.cod_grado AND p.tipo_persona = 'EST'
-        GROUP BY g.cod_grado, g.descripcion
-        ORDER BY total DESC
-    ");
-    $distribucion_grados = $stmt->fetchAll();
-    
-    // Eventos por mes (últimos 6 meses)
-    $stmt = $pdo->query("
-        SELECT 
-            DATE_FORMAT(fecha_inicio, '%Y-%m') as mes,
-            COUNT(*) as total
-        FROM evento 
-        WHERE fecha_inicio >= DATE_SUB(CURDATE(), INTERVAL 6 MONTH)
-        GROUP BY DATE_FORMAT(fecha_inicio, '%Y-%m')
-        ORDER BY mes
-    ");
-    $eventos_por_mes = $stmt->fetchAll();
     
 } catch (Exception $e) {
     $error_stats = "Error al cargar estadísticas: " . $e->getMessage();
@@ -312,27 +291,6 @@ try {
             </div>
         </div>
 
-        <div class="row">
-            <!-- Gráfico de Distribución por Grados -->
-            <div class="col-md-6 mb-4">
-                <div class="chart-card">
-                    <h4 class="mb-4">
-                        <i class="fas fa-chart-pie me-2"></i>Distribución por Grados
-                    </h4>
-                    <canvas id="gradosChart" width="400" height="300"></canvas>
-                </div>
-            </div>
-
-            <!-- Gráfico de Eventos por Mes -->
-            <div class="col-md-6 mb-4">
-                <div class="chart-card">
-                    <h4 class="mb-4">
-                        <i class="fas fa-chart-line me-2"></i>Eventos por Mes
-                    </h4>
-                    <canvas id="eventosChart" width="400" height="300"></canvas>
-                </div>
-            </div>
-        </div>
 
         <!-- Top Eventos -->
         <div class="row">
@@ -418,68 +376,6 @@ try {
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        // Gráfico de distribución por grados
-        const gradosCtx = document.getElementById('gradosChart').getContext('2d');
-        const gradosData = <?php echo json_encode($distribucion_grados); ?>;
-        
-        new Chart(gradosCtx, {
-            type: 'doughnut',
-            data: {
-                labels: gradosData.map(item => item.grado),
-                datasets: [{
-                    data: gradosData.map(item => item.total),
-                    backgroundColor: [
-                        '#3498db',
-                        '#2ecc71',
-                        '#f39c12',
-                        '#e74c3c',
-                        '#9b59b6',
-                        '#1abc9c',
-                        '#34495e'
-                    ]
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: {
-                        position: 'bottom'
-                    }
-                }
-            }
-        });
-
-        // Gráfico de eventos por mes
-        const eventosCtx = document.getElementById('eventosChart').getContext('2d');
-        const eventosData = <?php echo json_encode($eventos_por_mes); ?>;
-        
-        new Chart(eventosCtx, {
-            type: 'line',
-            data: {
-                labels: eventosData.map(item => {
-                    const date = new Date(item.mes + '-01');
-                    return date.toLocaleDateString('es-ES', { month: 'short', year: 'numeric' });
-                }),
-                datasets: [{
-                    label: 'Eventos',
-                    data: eventosData.map(item => item.total),
-                    borderColor: '#3498db',
-                    backgroundColor: 'rgba(52, 152, 219, 0.1)',
-                    tension: 0.4,
-                    fill: true
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                    y: {
-                        beginAtZero: true
-                    }
-                }
-            }
-        });
     </script>
 </body>
 </html>

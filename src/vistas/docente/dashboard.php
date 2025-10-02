@@ -144,9 +144,6 @@ $stats = $docenteController->getEstadisticasDocente($_SESSION['usuario_id']);
                         </div>
                         <div class="card-body">
                             <div class="d-grid gap-2">
-                                <a href="index.php?accion=registrar_asistencia_qr_docente" class="btn btn-primary">
-                                    <i class="fas fa-qrcode me-2"></i>Escanear QR
-                                </a>
                                 <a href="index.php?accion=registrar_asistencia_docente" class="btn btn-outline-primary">
                                     <i class="fas fa-clipboard-check me-2"></i>Registro Manual
                                 </a>

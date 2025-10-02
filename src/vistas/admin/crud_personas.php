@@ -34,8 +34,8 @@ if (!empty($grado)) {
 $sql = "
     SELECT p.*, g.descripcion as nombre_grado, c.descripcion as nombre_ciudad
     FROM persona p 
-    LEFT JOIN grado g ON p.cod_grado = g.cod_grado 
-    LEFT JOIN ciudad c ON p.ciudad = c.cod_ciudad
+    LEFT JOIN grado g ON CONVERT(p.cod_grado USING utf8) = CONVERT(g.cod_grado USING utf8)
+    LEFT JOIN ciudad c ON CONVERT(p.ciudad USING utf8) = CONVERT(c.cod_ciudad USING utf8)
     WHERE " . implode(" AND ", $where_conditions) . "
     ORDER BY p.nom_user
     LIMIT 100
@@ -187,6 +187,33 @@ try {
         .stat-label {
             color: #6c757d;
             font-size: 0.9rem;
+        }
+        
+        /* Estilos para filas con QR */
+        .table-success {
+            background-color: rgba(40, 167, 69, 0.1) !important;
+        }
+        
+        .table-warning {
+            background-color: rgba(255, 193, 7, 0.1) !important;
+        }
+        
+        .table-success:hover {
+            background-color: rgba(40, 167, 69, 0.2) !important;
+        }
+        
+        .table-warning:hover {
+            background-color: rgba(255, 193, 7, 0.2) !important;
+        }
+        
+        /* Estilos para badges de estado QR */
+        .badge.bg-success {
+            background-color: #28a745 !important;
+        }
+        
+        .badge.bg-warning {
+            background-color: #ffc107 !important;
+            color: #212529 !important;
         }
     </style>
 </head>
@@ -395,7 +422,28 @@ try {
                                 $tipo_color = $tipo_colors[$persona['tipo_persona']] ?? 'secondary';
                                 $tipo_label = $tipo_labels[$persona['tipo_persona']] ?? $persona['tipo_persona'];
                                 ?>
-                                <tr>
+                                <?php
+                                // Verificar si tiene QR - verificación más robusta
+                                $tiene_qr = false;
+                                if (isset($persona['codigo_qr']) && !empty($persona['codigo_qr'])) {
+                                    // Verificar si el archivo existe con diferentes rutas
+                                    $rutas_posibles = [
+                                        $persona['codigo_qr'], // Ruta original
+                                        '../' . $persona['codigo_qr'], // Ruta relativa
+                                        __DIR__ . '/../../' . $persona['codigo_qr'], // Ruta absoluta
+                                        'uploads/qr/personas/' . basename($persona['codigo_qr']) // Solo nombre del archivo
+                                    ];
+                                    
+                                    foreach ($rutas_posibles as $ruta) {
+                                        if (file_exists($ruta)) {
+                                            $tiene_qr = true;
+                                            break;
+                                        }
+                                    }
+                                }
+                                $row_class = $tiene_qr ? 'table-success' : 'table-warning';
+                                ?>
+                                <tr class="<?php echo $row_class; ?>">
                                     <td><strong><?php echo $persona['id_user']; ?></strong></td>
                                     <td>
                                         <?php if (isset($persona['foto_persona']) && $persona['foto_persona']): ?>
@@ -424,27 +472,37 @@ try {
                                     <td><?php echo $persona['nombre_grado'] ?? 'No asignado'; ?></td>
                                     <td><?php echo $persona['telef_user'] ?? 'No registrado'; ?></td>
                                     <td>
-                                        <?php if (isset($persona['codigo_qr']) && $persona['codigo_qr'] && file_exists($persona['codigo_qr'])): ?>
-                                            <div class="btn-group" role="group">
-                                                <button type="button" class="btn btn-success btn-sm" 
-                                                        data-bs-toggle="modal" data-bs-target="#qrModal" 
-                                                        data-qr-src="<?php echo $persona['codigo_qr']; ?>"
-                                                        data-persona-nombre="<?php echo htmlspecialchars($persona['nom_user']); ?>"
-                                                        title="Ver QR - Listo">
-                                                    <i class="fas fa-qrcode"></i>
-                                                    <i class="fas fa-check-circle ms-1"></i>
-                                                </button>
-                                                <a href="<?php echo $persona['codigo_qr']; ?>" 
-                                                   class="btn btn-outline-success btn-sm" target="_blank" title="Abrir QR en nueva pestaña">
-                                                    <i class="fas fa-external-link-alt"></i>
-                                                </a>
+                                        <?php if ($tiene_qr): ?>
+                                            <div class="d-flex align-items-center">
+                                                <span class="badge bg-success me-2">
+                                                    <i class="fas fa-check-circle me-1"></i>QR Listo
+                                                </span>
+                                                <div class="btn-group" role="group">
+                                                    <button type="button" class="btn btn-success btn-sm" 
+                                                            data-bs-toggle="modal" data-bs-target="#qrModal" 
+                                                            data-qr-src="<?php echo $persona['codigo_qr']; ?>"
+                                                            data-persona-nombre="<?php echo htmlspecialchars($persona['nom_user']); ?>"
+                                                            title="Ver QR">
+                                                        <i class="fas fa-eye"></i>
+                                                    </button>
+                                                    <a href="<?php echo $persona['codigo_qr']; ?>" 
+                                                       class="btn btn-outline-success btn-sm" target="_blank" title="Abrir QR">
+                                                        <i class="fas fa-external-link-alt"></i>
+                                                    </a>
+                                                </div>
                                             </div>
                                         <?php else: ?>
-                                            <a href="index.php?accion=generar_qr_persona&id=<?php echo $persona['id_user']; ?>" 
-                                               class="btn btn-outline-primary btn-sm" title="Generar QR - Pendiente">
-                                                <i class="fas fa-qrcode"></i>
-                                                <i class="fas fa-plus-circle ms-1"></i>
-                                            </a>
+                                            <div class="d-flex align-items-center">
+                                                <span class="badge bg-warning me-2">
+                                                    <i class="fas fa-exclamation-triangle me-1"></i>Sin QR
+                                                </span>
+                                                <button type="button" class="btn btn-primary btn-sm" 
+                                                        onclick="generarQRIndividual(<?php echo $persona['id_user']; ?>, '<?php echo $persona['tipo_persona']; ?>', '<?php echo $persona['cod_grado'] ?? ''; ?>')"
+                                                        title="Generar QR">
+                                                    <i class="fas fa-qrcode"></i>
+                                                    <i class="fas fa-plus ms-1"></i>
+                                                </button>
+                                            </div>
                                         <?php endif; ?>
                                     </td>
                                     <td>
@@ -465,11 +523,10 @@ try {
                                                     <i class="fas fa-trash ms-1"></i>
                                                 </button>
                                             <?php endif; ?>
-                                            <!-- BOTÓN DE ELIMINACIÓN DESHABILITADO POR SEGURIDAD -->
-                                            <button type="button" class="btn btn-secondary btn-action" 
-                                                    disabled
-                                                    title="Eliminación deshabilitada por seguridad">
-                                                <i class="fas fa-ban"></i>
+                                            <button type="button" class="btn btn-danger btn-action" 
+                                                    onclick="confirmarEliminar(<?php echo $persona['id_user']; ?>, '<?php echo htmlspecialchars($persona['nom_user']); ?>')"
+                                                    title="Eliminar persona">
+                                                <i class="fas fa-trash"></i>
                                             </button>
                                         </div>
                                     </td>
@@ -519,10 +576,17 @@ try {
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        // FUNCIÓN DE ELIMINACIÓN DESHABILITADA POR SEGURIDAD
         function confirmarEliminar(id, nombre) {
-            alert('La funcionalidad de eliminación de personas ha sido deshabilitada por seguridad.');
-            return false;
+            if (confirm(`¿Estás seguro de eliminar a "${nombre}"?\n\nEsta acción eliminará:\n• Todos los datos de la persona\n• Su código QR (si existe)\n• Sus participaciones en eventos\n• Sus asistencias registradas\n• Sus mensajes de contacto\n\nEsta acción NO se puede deshacer.`)) {
+                // Mostrar indicador de carga
+                const button = event.target.closest('button');
+                const originalHTML = button.innerHTML;
+                button.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+                button.disabled = true;
+                
+                // Redirigir a la eliminación
+                window.location.href = `index.php?accion=eliminar_persona_admin&id=${id}`;
+            }
         }
 
         function confirmarEliminarQR(id, nombre) {
@@ -582,6 +646,20 @@ try {
                 img.src = qrSrc;
             });
         });
+
+        // Función para generar QR individual
+        function generarQRIndividual(idUser, tipoPersona, grado) {
+            if (confirm('¿Desea generar un código QR para esta persona?')) {
+                // Mostrar indicador de carga
+                const button = event.target.closest('button');
+                const originalHTML = button.innerHTML;
+                button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generando...';
+                button.disabled = true;
+                
+                // Redirigir a la generación de QR
+                window.location.href = `index.php?accion=generar_qr_individual&id_user=${idUser}&tipo_persona=${tipoPersona}&grado=${grado}&from=crud_personas`;
+            }
+        }
     </script>
 </body>
 </html>

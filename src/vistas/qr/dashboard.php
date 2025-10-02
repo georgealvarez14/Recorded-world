@@ -377,11 +377,6 @@ $data = $qrSystem->dashboard();
                     <h6>Ver QR Eventos</h6>
                     <p>Gestionar QR de eventos</p>
                 </a>
-                <a href="index.php?accion=qr_escaner" class="quick-action">
-                    <i class="fas fa-camera text-danger"></i>
-                    <h6>Escáner QR</h6>
-                    <p>Escanear códigos QR</p>
-                </a>
                 <a href="index.php?accion=qr_estadisticas" class="quick-action">
                     <i class="fas fa-chart-bar text-secondary"></i>
                     <h6>Estadísticas</h6>

@@ -23,7 +23,7 @@ if (empty($id_materia) || empty($descripcion)) {
 
 try {
     // Conexión a la base de datos
-    $conexion = new PDO('mysql:host=localhost;dbname=registro;charset=utf8', 'root', '');
+    $conexion = new PDO('mysql:host=localhost;dbname=registro;charset=utf8mb4', 'root', '');
     $conexion->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     
     // Verificar que la materia existe antes de actualizar

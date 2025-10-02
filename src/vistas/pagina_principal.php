@@ -21,6 +21,9 @@
                 <a class="nav-link" href="#acerca">
                     <i class="fas fa-info-circle me-1"></i>Acerca de
                 </a>
+                <a class="nav-link" href="index.php?accion=contactanos">
+                    <i class="fas fa-envelope me-1"></i>Contáctanos
+                </a>
                 <a class="nav-link" href="index.php?accion=login">
                     <i class="fas fa-sign-in-alt me-1"></i>Iniciar Sesión
                 </a>
@@ -132,6 +135,37 @@
                         <i class="fas fa-chart-bar text-info" style="font-size: 2rem;"></i>
                         <h4 class="mt-2">Reportes</h4>
                         <p class="text-muted">Estadísticas y análisis</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row text-center mt-4">
+                <div class="col-md-3">
+                    <div class="stat-item">
+                        <i class="fas fa-envelope text-secondary" style="font-size: 2rem;"></i>
+                        <h4 class="mt-2">Mensajes</h4>
+                        <p class="text-muted">Comunicación directa</p>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-item">
+                        <i class="fas fa-headset text-warning" style="font-size: 2rem;"></i>
+                        <h4 class="mt-2">Soporte</h4>
+                        <p class="text-muted">Ayuda y consultas</p>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-item">
+                        <i class="fas fa-comments text-success" style="font-size: 2rem;"></i>
+                        <h4 class="mt-2">Contacto</h4>
+                        <p class="text-muted">Respuestas rápidas</p>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-item">
+                        <i class="fas fa-bell text-danger" style="font-size: 2rem;"></i>
+                        <h4 class="mt-2">Notificaciones</h4>
+                        <p class="text-muted">Alertas del sistema</p>
                     </div>
                 </div>
             </div>
@@ -253,7 +287,27 @@
                     <div class="card h-100 border-0 shadow-sm">
                         <div class="card-body text-center p-4">
                             <div class="feature-icon mb-3">
-                                <i class="fas fa-shield-alt text-secondary" style="font-size: 3rem;"></i>
+                                <i class="fas fa-envelope text-secondary" style="font-size: 3rem;"></i>
+                            </div>
+                            <h5 class="card-title">Mensajes de Contacto</h5>
+                            <p class="card-text">
+                                Sistema de comunicación integrado que permite a los usuarios 
+                                enviar mensajes y recibir respuestas de los administradores.
+                            </p>
+                            <ul class="list-unstyled text-start">
+                                <li><i class="fas fa-check text-success me-2"></i>Envío de mensajes</li>
+                                <li><i class="fas fa-check text-success me-2"></i>Respuestas automáticas</li>
+                                <li><i class="fas fa-check text-success me-2"></i>Historial completo</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-lg-4 col-md-6">
+                    <div class="card h-100 border-0 shadow-sm">
+                        <div class="card-body text-center p-4">
+                            <div class="feature-icon mb-3">
+                                <i class="fas fa-shield-alt text-primary" style="font-size: 3rem;"></i>
                             </div>
                             <h5 class="card-title">Seguridad y Acceso</h5>
                             <p class="card-text">
@@ -265,6 +319,87 @@
                                 <li><i class="fas fa-check text-success me-2"></i>Acceso controlado</li>
                                 <li><i class="fas fa-check text-success me-2"></i>Datos protegidos</li>
                             </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Mensajes de Contacto -->
+    <section class="py-5 bg-light">
+        <div class="container">
+            <div class="row text-center mb-5">
+                <div class="col-12">
+                    <h2 class="display-5 fw-bold">📧 Sistema de Mensajes de Contacto</h2>
+                    <p class="lead text-muted">Comunicación eficiente entre todos los usuarios del sistema</p>
+                </div>
+            </div>
+            
+            <div class="row g-4">
+                <div class="col-lg-6">
+                    <div class="card h-100 border-0 shadow-sm">
+                        <div class="card-body p-4">
+                            <div class="feature-icon mb-3 text-center">
+                                <i class="fas fa-envelope text-primary" style="font-size: 3rem;"></i>
+                            </div>
+                            <h5 class="card-title text-center">Comunicación Directa</h5>
+                            <p class="card-text">
+                                Los usuarios pueden enviar mensajes directos a los administradores 
+                                para consultas, sugerencias o reportar problemas.
+                            </p>
+                            <ul class="list-unstyled">
+                                <li><i class="fas fa-check text-success me-2"></i>Envío de mensajes instantáneos</li>
+                                <li><i class="fas fa-check text-success me-2"></i>Respuesta automática del sistema</li>
+                                <li><i class="fas fa-check text-success me-2"></i>Seguimiento de conversaciones</li>
+                                <li><i class="fas fa-check text-success me-2"></i>Historial de mensajes</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-lg-6">
+                    <div class="card h-100 border-0 shadow-sm">
+                        <div class="card-body p-4">
+                            <div class="feature-icon mb-3 text-center">
+                                <i class="fas fa-headset text-success" style="font-size: 3rem;"></i>
+                            </div>
+                            <h5 class="card-title text-center">Soporte Técnico</h5>
+                            <p class="card-text">
+                                Los administradores pueden gestionar y responder a todos los 
+                                mensajes de contacto de manera organizada y eficiente.
+                            </p>
+                            <ul class="list-unstyled">
+                                <li><i class="fas fa-check text-success me-2"></i>Panel de administración</li>
+                                <li><i class="fas fa-check text-success me-2"></i>Marcar como leído/no leído</li>
+                                <li><i class="fas fa-check text-success me-2"></i>Respuestas personalizadas</li>
+                                <li><i class="fas fa-check text-success me-2"></i>Estadísticas de mensajes</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row mt-4">
+                <div class="col-12">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-body p-4">
+                            <div class="row align-items-center">
+                                <div class="col-md-8">
+                                    <h5 class="mb-2">
+                                        <i class="fas fa-comments text-info me-2"></i>¿Necesitas ayuda o tienes alguna consulta?
+                                    </h5>
+                                    <p class="text-muted mb-0">
+                                        Una vez que inicies sesión, podrás enviar mensajes directamente 
+                                        a los administradores del sistema para cualquier consulta.
+                                    </p>
+                                </div>
+                                <div class="col-md-4 text-md-end mt-3 mt-md-0">
+                                    <a href="index.php?accion=login" class="btn btn-primary btn-lg">
+                                        <i class="fas fa-sign-in-alt me-2"></i>Iniciar Sesión
+                                    </a>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -382,9 +517,14 @@
             <p class="lead mb-4">
                 Únete a nuestro sistema y comienza a gestionar eventos de manera profesional
             </p>
-            <a href="index.php?accion=login" class="btn btn-light btn-lg">
-                <i class="fas fa-sign-in-alt me-2"></i>Iniciar Sesión
-            </a>
+            <div class="d-flex gap-3 justify-content-center">
+                <a href="index.php?accion=login" class="btn btn-light btn-lg">
+                    <i class="fas fa-sign-in-alt me-2"></i>Iniciar Sesión
+                </a>
+                <a href="index.php?accion=contactanos" class="btn btn-outline-light btn-lg">
+                    <i class="fas fa-envelope me-2"></i>Contáctanos
+                </a>
+            </div>
         </div>
     </section>
 

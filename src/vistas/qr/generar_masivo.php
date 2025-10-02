@@ -258,6 +258,37 @@ $grados = $qrSystem->obtenerGrados();
             <p class="header-subtitle">Genera códigos QR para múltiples personas o eventos</p>
         </div>
         
+        <!-- Mensajes del sistema -->
+        <div class="container-fluid mt-3">
+            <?php if (isset($_SESSION['mensaje_exito'])): ?>
+                <div class="alert alert-success alert-dismissible fade show" role="alert" style="border-left: 5px solid #28a745;">
+                    <div class="d-flex align-items-center">
+                        <i class="fas fa-check-circle me-3" style="font-size: 1.5rem; color: #28a745;"></i>
+                        <div>
+                            <h6 class="mb-1"><strong>¡Generación Masiva Completada!</strong></h6>
+                            <p class="mb-0"><?php echo $_SESSION['mensaje_exito']; ?></p>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+                <?php unset($_SESSION['mensaje_exito']); ?>
+            <?php endif; ?>
+
+            <?php if (isset($_SESSION['mensaje_error'])): ?>
+                <div class="alert alert-danger alert-dismissible fade show" role="alert" style="border-left: 5px solid #dc3545;">
+                    <div class="d-flex align-items-center">
+                        <i class="fas fa-exclamation-triangle me-3" style="font-size: 1.5rem; color: #dc3545;"></i>
+                        <div>
+                            <h6 class="mb-1"><strong>Error en Generación Masiva</strong></h6>
+                            <p class="mb-0"><?php echo $_SESSION['mensaje_error']; ?></p>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+                <?php unset($_SESSION['mensaje_error']); ?>
+            <?php endif; ?>
+        </div>
+        
         <!-- Generación por Grado -->
         <div class="generation-grid">
             <div class="generation-card">
@@ -275,14 +306,34 @@ $grados = $qrSystem->obtenerGrados();
                             <option value="">Selecciona un grado...</option>
                             <?php foreach ($grados as $grado): ?>
                                 <?php
-                                $stmt = $pdo->prepare("SELECT COUNT(*) as total FROM persona WHERE tipo_persona = 'EST' AND id_grado = ?");
-                                $stmt->execute([$grado['id_grado']]);
+                                $stmt = $pdo->prepare("SELECT COUNT(*) as total FROM persona WHERE tipo_persona = 'EST' AND cod_grado = ?");
+                                $stmt->execute([$grado['cod_grado']]);
                                 $total_estudiantes = $stmt->fetch()['total'];
+                                
+                                // Obtener estadísticas de QR
+                                $stmt_qr = $pdo->prepare("
+                                    SELECT 
+                                        COUNT(*) as total,
+                                        SUM(CASE WHEN codigo_qr IS NOT NULL AND codigo_qr != '' THEN 1 ELSE 0 END) as con_qr,
+                                        SUM(CASE WHEN codigo_qr IS NULL OR codigo_qr = '' THEN 1 ELSE 0 END) as sin_qr
+                                    FROM persona 
+                                    WHERE cod_grado = ? AND tipo_persona = 'EST'
+                                ");
+                                $stmt_qr->execute([$grado['cod_grado']]);
+                                $stats = $stmt_qr->fetch();
                                 ?>
-                                <option value="<?php echo $grado['id_grado']; ?>">
-                                    <?php echo $grado['nombre_grado']; ?> (<?php echo $total_estudiantes; ?> estudiantes)
+                                <option value="<?php echo $grado['cod_grado']; ?>" data-con-qr="<?php echo $stats['con_qr']; ?>" data-sin-qr="<?php echo $stats['sin_qr']; ?>">
+                                    <?php echo $grado['descripcion']; ?> (<?php echo $total_estudiantes; ?> estudiantes - <?php echo $stats['con_qr']; ?> con QR, <?php echo $stats['sin_qr']; ?> sin QR)
                                 </option>
                             <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="opcion_grado" class="form-label">Opción de Generación:</label>
+                        <select class="form-select" name="opcion" id="opcion_grado" required>
+                            <option value="todos">Todos los estudiantes (nuevos y existentes)</option>
+                            <option value="solo_nuevos">Solo estudiantes sin QR</option>
+                            <option value="solo_existentes">Solo estudiantes con QR (sobrescribir)</option>
                         </select>
                     </div>
                     <button type="submit" class="btn btn-primary btn-generation">
@@ -305,10 +356,39 @@ $grados = $qrSystem->obtenerGrados();
                         <label for="tipo_persona" class="form-label">Seleccionar Tipo:</label>
                         <select class="form-select" name="tipo_persona" id="tipo_persona" required>
                             <option value="">Selecciona un tipo...</option>
-                            <option value="EST">Estudiantes</option>
-                            <option value="DOC">Docentes</option>
-                            <option value="ACU">Acudientes</option>
-                            <option value="ADM">Administradores</option>
+                            <?php
+                            $tipos = [
+                                'EST' => 'Estudiantes',
+                                'DOC' => 'Docentes', 
+                                'ACU' => 'Acudientes',
+                                'ADM' => 'Administradores'
+                            ];
+                            
+                            foreach ($tipos as $codigo => $nombre):
+                                // Obtener estadísticas para este tipo
+                                $stmt = $pdo->prepare("
+                                    SELECT 
+                                        COUNT(*) as total,
+                                        SUM(CASE WHEN codigo_qr IS NOT NULL AND codigo_qr != '' THEN 1 ELSE 0 END) as con_qr,
+                                        SUM(CASE WHEN codigo_qr IS NULL OR codigo_qr = '' THEN 1 ELSE 0 END) as sin_qr
+                                    FROM persona 
+                                    WHERE tipo_persona = ?
+                                ");
+                                $stmt->execute([$codigo]);
+                                $stats = $stmt->fetch();
+                            ?>
+                            <option value="<?php echo $codigo; ?>" data-con-qr="<?php echo $stats['con_qr']; ?>" data-sin-qr="<?php echo $stats['sin_qr']; ?>">
+                                <?php echo $nombre; ?> (<?php echo $stats['total']; ?> personas - <?php echo $stats['con_qr']; ?> con QR, <?php echo $stats['sin_qr']; ?> sin QR)
+                            </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="opcion_tipo" class="form-label">Opción de Generación:</label>
+                        <select class="form-select" name="opcion" id="opcion_tipo" required>
+                            <option value="todos">Todas las personas (nuevas y existentes)</option>
+                            <option value="solo_nuevos">Solo personas sin QR</option>
+                            <option value="solo_existentes">Solo personas con QR (sobrescribir)</option>
                         </select>
                     </div>
                     <button type="submit" class="btn btn-success btn-generation">
@@ -379,5 +459,75 @@ $grados = $qrSystem->obtenerGrados();
     </div>
     
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Mostrar información dinámica según la selección
+        document.addEventListener('DOMContentLoaded', function() {
+            // Para generación por grado
+            const gradoSelect = document.getElementById('grado');
+            const opcionGradoSelect = document.getElementById('opcion_grado');
+            
+            if (gradoSelect && opcionGradoSelect) {
+                gradoSelect.addEventListener('change', function() {
+                    const selectedOption = this.options[this.selectedIndex];
+                    const conQR = selectedOption.getAttribute('data-con-qr') || 0;
+                    const sinQR = selectedOption.getAttribute('data-sin-qr') || 0;
+                    
+                    // Actualizar opciones según las estadísticas
+                    updateOpciones(opcionGradoSelect, conQR, sinQR);
+                });
+            }
+            
+            // Para generación por tipo
+            const tipoSelect = document.getElementById('tipo_persona');
+            const opcionTipoSelect = document.getElementById('opcion_tipo');
+            
+            if (tipoSelect && opcionTipoSelect) {
+                tipoSelect.addEventListener('change', function() {
+                    const selectedOption = this.options[this.selectedIndex];
+                    const conQR = selectedOption.getAttribute('data-con-qr') || 0;
+                    const sinQR = selectedOption.getAttribute('data-sin-qr') || 0;
+                    
+                    // Actualizar opciones según las estadísticas
+                    updateOpciones(opcionTipoSelect, conQR, sinQR);
+                });
+            }
+        });
+        
+        function updateOpciones(selectElement, conQR, sinQR) {
+            // Limpiar opciones existentes
+            selectElement.innerHTML = '';
+            
+            // Agregar opciones según las estadísticas
+            if (sinQR > 0) {
+                const optionNuevos = document.createElement('option');
+                optionNuevos.value = 'solo_nuevos';
+                optionNuevos.textContent = `Solo personas sin QR (${sinQR} personas)`;
+                selectElement.appendChild(optionNuevos);
+            }
+            
+            if (conQR > 0) {
+                const optionExistentes = document.createElement('option');
+                optionExistentes.value = 'solo_existentes';
+                optionExistentes.textContent = `Solo personas con QR - sobrescribir (${conQR} personas)`;
+                selectElement.appendChild(optionExistentes);
+            }
+            
+            if (sinQR > 0 && conQR > 0) {
+                const optionTodos = document.createElement('option');
+                optionTodos.value = 'todos';
+                optionTodos.textContent = `Todas las personas (${sinQR} sin QR + ${conQR} con QR)`;
+                selectElement.appendChild(optionTodos);
+            }
+            
+            // Si no hay personas, mostrar mensaje
+            if (sinQR === 0 && conQR === 0) {
+                const optionVacio = document.createElement('option');
+                optionVacio.value = '';
+                optionVacio.textContent = 'No hay personas en esta categoría';
+                optionVacio.disabled = true;
+                selectElement.appendChild(optionVacio);
+            }
+        }
+    </script>
 </body>
 </html>

@@ -232,9 +232,6 @@ $grados = $stmt_grados->fetchAll();
                     <p class="text-muted mb-0">Genera y gestiona códigos QR para personas y eventos</p>
                 </div>
                 <div class="col-md-4 text-end">
-                    <a href="index.php?accion=escanear_qr" class="btn btn-success btn-lg me-2">
-                        <i class="fas fa-qrcode me-2"></i>Escanear QR
-                    </a>
                     <a href="index.php?accion=qr_lista" class="btn btn-primary btn-lg">
                         <i class="fas fa-list me-2"></i>Ver Todos los QR
                     </a>
@@ -306,11 +303,6 @@ $grados = $stmt_grados->fetchAll();
                         <div class="col-12">
                             <a href="index.php?accion=crud_eventos" class="action-btn">
                                 <i class="fas fa-calendar-alt"></i>Gestionar Eventos
-                            </a>
-                        </div>
-                        <div class="col-12">
-                            <a href="index.php?accion=escanear_qr" class="action-btn" style="background: linear-gradient(45deg, var(--success-color), #2ecc71);">
-                                <i class="fas fa-qrcode"></i>Escanear QR para Asistencia
                             </a>
                         </div>
                     </div>

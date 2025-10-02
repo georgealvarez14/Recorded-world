@@ -11,6 +11,10 @@ require_once __DIR__ . '/../../../config_simple.php';
 require_once __DIR__ . '/../../controllers/QRSystemController.php';
 $qrSystem = new QRSystemController($pdo);
 
+// Obtener parámetros de URL
+$tipo_seleccionado = $_GET['tipo'] ?? '';
+$grado_seleccionado = $_GET['grado'] ?? '';
+
 // Obtener datos necesarios
 $grados = $qrSystem->obtenerGrados();
 ?>
@@ -343,6 +347,93 @@ $grados = $qrSystem->obtenerGrados();
     <!-- Navegación -->
     <?php include __DIR__ . '/../../includes/qr_navigation.php'; ?>
     
+    <!-- Mensajes del sistema -->
+    <div class="container-fluid mt-3">
+        <?php if (isset($_SESSION['mensaje_exito'])): ?>
+            <div class="alert alert-success alert-dismissible fade show" role="alert" style="border-left: 5px solid #28a745;">
+                <div class="d-flex align-items-center">
+                    <i class="fas fa-check-circle me-3" style="font-size: 1.5rem; color: #28a745;"></i>
+                    <div>
+                        <h6 class="mb-1"><strong>¡QR Generado Exitosamente!</strong></h6>
+                        <p class="mb-0"><?php echo $_SESSION['mensaje_exito']; ?></p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            <?php unset($_SESSION['mensaje_exito']); ?>
+        <?php endif; ?>
+
+        <?php if (isset($_SESSION['mensaje_error'])): ?>
+            <div class="alert alert-danger alert-dismissible fade show" role="alert" style="border-left: 5px solid #dc3545;">
+                <div class="d-flex align-items-center">
+                    <i class="fas fa-exclamation-triangle me-3" style="font-size: 1.5rem; color: #dc3545;"></i>
+                    <div>
+                        <h6 class="mb-1"><strong>Error al Generar QR</strong></h6>
+                        <p class="mb-0"><?php echo $_SESSION['mensaje_error']; ?></p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            <?php unset($_SESSION['mensaje_error']); ?>
+        <?php endif; ?>
+
+        <?php if (isset($_SESSION['mensaje_info'])): ?>
+            <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                <i class="fas fa-info-circle me-2"></i><?php echo $_SESSION['mensaje_info']; ?>
+                
+                <?php if (isset($_SESSION['qr_existente']) && $_SESSION['qr_existente']): ?>
+                    <div class="mt-3">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h6><i class="fas fa-qrcode me-1"></i>QR Actual:</h6>
+                                <img src="../../<?php echo $_SESSION['qr_existente']; ?>" 
+                                     class="img-thumbnail" style="max-width: 150px; max-height: 150px;" 
+                                     alt="QR Existente">
+                            </div>
+                            <div class="col-md-6">
+                                <h6><i class="fas fa-info me-1"></i>Información:</h6>
+                                <p class="mb-1"><strong>Archivo:</strong> <?php echo basename($_SESSION['qr_existente']); ?></p>
+                                <p class="mb-1"><strong>Ruta:</strong> <?php echo $_SESSION['qr_existente']; ?></p>
+                                <a href="../../<?php echo $_SESSION['qr_existente']; ?>" 
+                                   target="_blank" class="btn btn-outline-primary btn-sm">
+                                    <i class="fas fa-eye me-1"></i>Ver QR
+                                </a>
+                                <a href="../../<?php echo $_SESSION['qr_existente']; ?>" 
+                                   download class="btn btn-outline-success btn-sm">
+                                    <i class="fas fa-download me-1"></i>Descargar
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                <?php endif; ?>
+                
+                <div class="mt-3">
+                    <?php if (isset($_SESSION['persona_id_sobrescribir'])): ?>
+                        <form method="POST" action="index.php" style="display: inline;">
+                            <input type="hidden" name="accion" value="sobrescribir_qr">
+                            <input type="hidden" name="id_user" value="<?php echo $_SESSION['persona_id_sobrescribir']; ?>">
+                            <input type="hidden" name="tipo_persona" value="<?php echo $tipo_seleccionado; ?>">
+                            <input type="hidden" name="grado" value="<?php echo $grado_seleccionado; ?>">
+                            <button type="submit" class="btn btn-warning btn-sm me-2">
+                                <i class="fas fa-sync-alt me-1"></i>Sí, sobrescribir
+                            </button>
+                        </form>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="this.closest('.alert').remove();">
+                            <i class="fas fa-times me-1"></i>Cancelar
+                        </button>
+                    <?php endif; ?>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            <?php 
+            unset($_SESSION['mensaje_info']);
+            unset($_SESSION['persona_id_sobrescribir']);
+            unset($_SESSION['persona_nombre_sobrescribir']);
+            unset($_SESSION['qr_existente']);
+            ?>
+        <?php endif; ?>
+    </div>
+    
     <div class="main-container">
         <!-- Header -->
         <div class="header-section">
@@ -404,10 +495,10 @@ $grados = $qrSystem->obtenerGrados();
                         </label>
                         <select class="form-select" name="tipo_persona" id="tipo_persona" required>
                             <option value="">Selecciona un tipo...</option>
-                            <option value="EST">Estudiante</option>
-                            <option value="DOC">Docente</option>
-                            <option value="ACU">Acudiente</option>
-                            <option value="ADM">Administrador</option>
+                            <option value="EST" <?php echo $tipo_seleccionado === 'EST' ? 'selected' : ''; ?>>Estudiante</option>
+                            <option value="DOC" <?php echo $tipo_seleccionado === 'DOC' ? 'selected' : ''; ?>>Docente</option>
+                            <option value="ACU" <?php echo $tipo_seleccionado === 'ACU' ? 'selected' : ''; ?>>Acudiente</option>
+                            <option value="ADM" <?php echo $tipo_seleccionado === 'ADM' ? 'selected' : ''; ?>>Administrador</option>
                         </select>
                     </div>
                 </div>
@@ -420,7 +511,7 @@ $grados = $qrSystem->obtenerGrados();
                         <select class="form-select" name="grado_id" id="grado_id">
                             <option value="">Selecciona un grado...</option>
                             <?php foreach ($grados as $grado): ?>
-                                <option value="<?php echo $grado['cod_grado']; ?>">
+                                <option value="<?php echo $grado['cod_grado']; ?>" <?php echo $grado_seleccionado == $grado['cod_grado'] ? 'selected' : ''; ?>>
                                     <?php echo $grado['descripcion']; ?>
                                 </option>
                             <?php endforeach; ?>
@@ -623,41 +714,36 @@ $grados = $qrSystem->obtenerGrados();
             }
         });
         
-        // Generar QR individual
+        // Generar QR individual - Versión simplificada
         function generarQRIndividual() {
             if (!personaSeleccionada) {
                 alert('Por favor selecciona una persona primero');
                 return;
             }
             
+            // Obtener valores
+            const tipoPersona = document.getElementById('tipo_persona').value;
+            const grado = document.getElementById('grado_id').value;
+            const idUser = personaSeleccionada.id_user;
+            
+            // Mostrar loading
             const loading = document.getElementById('loading');
             const qrButton = document.getElementById('generarQRBtn');
-            
-            // Mostrar loading y deshabilitar botón
             loading.style.display = 'block';
             qrButton.disabled = true;
-            qrButton.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Generando...';
+            qrButton.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Generando QR...';
             
-            // Crear formulario para enviar
-            const form = document.createElement('form');
-            form.method = 'POST';
-            form.action = 'index.php';
+            // Mostrar mensaje de procesamiento
+            const mensajeProcesando = document.createElement('div');
+            mensajeProcesando.className = 'alert alert-info mt-3';
+            mensajeProcesando.innerHTML = '<i class="fas fa-cog fa-spin me-2"></i>Generando QR para ' + personaSeleccionada.nombre_user + '...';
+            qrButton.parentNode.appendChild(mensajeProcesando);
             
-            const accion = document.createElement('input');
-            accion.type = 'hidden';
-            accion.name = 'accion';
-            accion.value = 'generar_qr_individual';
+            // Crear URL con parámetros
+            const url = 'index.php?accion=generar_qr_individual&id_user=' + idUser + '&tipo_persona=' + tipoPersona + '&grado=' + grado;
             
-            const idUser = document.createElement('input');
-            idUser.type = 'hidden';
-            idUser.name = 'id_user';
-            idUser.value = personaSeleccionada.id_user;
-            
-            form.appendChild(accion);
-            form.appendChild(idUser);
-            
-            document.body.appendChild(form);
-            form.submit();
+            // Redirigir directamente
+            window.location.href = url;
         }
     </script>
 </body>

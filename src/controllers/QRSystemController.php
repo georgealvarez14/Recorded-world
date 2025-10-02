@@ -32,22 +32,36 @@ class QRSystemController {
     }
     
     /**
-     * Generación masiva organizada
+     * Generación masiva organizada con opciones
      */
-    public function generarMasivo($tipo, $parametro) {
+    public function generarMasivo($tipo, $parametro, $opcion = 'todos') {
         switch ($tipo) {
             case 'grado':
-                return $this->qrController->generarQRMasivoPorGrado($parametro);
+                return $this->qrController->generarQRMasivoPorGrado($parametro, $opcion);
             case 'tipo_persona':
-                return $this->qrController->generarQRMasivoPorTipo($parametro);
+                return $this->qrController->generarQRMasivoPorTipo($parametro, $opcion);
             case 'todos_estudiantes':
-                return $this->generarTodosEstudiantes();
+                return $this->generarTodosEstudiantes($opcion);
             case 'todos_acudientes':
-                return $this->generarTodosAcudientes();
+                return $this->generarTodosAcudientes($opcion);
             case 'todos_eventos':
-                return $this->generarTodosEventos();
+                return $this->generarTodosEventos($opcion);
             default:
                 return ['success' => false, 'message' => 'Tipo de generación no válido'];
+        }
+    }
+    
+    /**
+     * Obtener estadísticas previas a la generación masiva
+     */
+    public function obtenerEstadisticasMasivas($tipo, $parametro) {
+        switch ($tipo) {
+            case 'grado':
+                return $this->qrController->obtenerEstadisticasGrado($parametro);
+            case 'tipo_persona':
+                return $this->qrController->obtenerEstadisticasTipo($parametro);
+            default:
+                return ['total' => 0, 'con_qr' => 0, 'sin_qr' => 0];
         }
     }
     
@@ -220,7 +234,8 @@ class QRSystemController {
                 $persona = $stmt->fetch();
                 
                 if ($persona && $persona['codigo_qr']) {
-                    $rutaCompleta = __DIR__ . '/../../uploads/qr/personas/' . $persona['codigo_qr'];
+                    // El codigo_qr ya contiene la ruta completa desde uploads/
+                    $rutaCompleta = __DIR__ . '/../../' . $persona['codigo_qr'];
                     if (file_exists($rutaCompleta)) {
                         unlink($rutaCompleta);
                     }
@@ -236,7 +251,8 @@ class QRSystemController {
                 $evento = $stmt->fetch();
                 
                 if ($evento && $evento['qr']) {
-                    $rutaCompleta = __DIR__ . '/../../uploads/qr/eventos/' . $evento['qr'];
+                    // El qr ya contiene la ruta completa desde uploads/
+                    $rutaCompleta = __DIR__ . '/../../' . $evento['qr'];
                     if (file_exists($rutaCompleta)) {
                         unlink($rutaCompleta);
                     }
@@ -293,7 +309,16 @@ class QRSystemController {
         try {
             if ($tipo === 'personas') {
                 $sql = "
-                    SELECT p.*, g.descripcion as nombre_grado
+                    SELECT 
+                        p.id_user,
+                        p.nom_user as nombre_user,
+                        '' as apellido_user,
+                        p.correo_user,
+                        p.telef_user as telefono_user,
+                        p.tipo_persona,
+                        REPLACE(p.codigo_qr, 'uploads/qr/personas/', '') as ruta_qr,
+                        p.fecha_creacion as fecha_generacion,
+                        g.descripcion as nombre_grado
                     FROM persona p
                     LEFT JOIN grado g ON p.cod_grado = g.cod_grado
                     WHERE p.codigo_qr IS NOT NULL AND p.codigo_qr != ''

@@ -152,9 +152,6 @@ try {
                     <a class="nav-link" href="index.php?accion=estudiantes_grupo_docente">
                         <i class="fas fa-user-graduate me-2"></i> Mi Grupo
                     </a>
-                    <a class="nav-link active" href="index.php?accion=registrar_asistencia_qr_docente">
-                        <i class="fas fa-qrcode me-2"></i> Escanear QR
-                    </a>
                     <a class="nav-link" href="index.php?accion=registrar_asistencia_docente">
                         <i class="fas fa-clipboard-check me-2"></i> Registro Manual
                     </a>
@@ -175,7 +172,7 @@ try {
         <!-- Contenido principal -->
         <div class="col-md-9 col-lg-10 p-4">
             <div class="d-flex justify-content-between align-items-center mb-4">
-                <h2>📱 Escanear Códigos QR</h2>
+                <h2>📱 Registro de Asistencia</h2>
                 <a href="index.php?accion=dashboard_docente" class="btn btn-outline-secondary">
                     <i class="fas fa-arrow-left me-2"></i>Volver
                 </a>
@@ -233,12 +230,12 @@ try {
             </div>
 
             <div class="row">
-                <!-- Escáner QR -->
+                <!-- Registro de Asistencia -->
                 <div class="col-md-8">
                     <div class="card">
                         <div class="card-header bg-primary text-white">
                             <h5 class="mb-0">
-                                <i class="fas fa-camera me-2"></i>Escáner de Códigos QR
+                                <i class="fas fa-camera me-2"></i>Registro de Asistencia
                             </h5>
                         </div>
                         <div class="card-body">

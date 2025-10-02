@@ -38,11 +38,11 @@ if (!empty($fecha_hasta)) {
     $params[] = $fecha_hasta;
 }
 
-// Consulta principal
+// Consulta principal con collation explícita
 $sql = "
     SELECT mc.*, p.nom_user as respondido_por_nombre
     FROM mensajes_contacto mc
-    LEFT JOIN persona p ON mc.respondido_por = p.nom_user
+    LEFT JOIN persona p ON CONVERT(mc.respondido_por USING utf8) = CONVERT(p.nom_user USING utf8)
     WHERE " . implode(" AND ", $where_conditions) . "
     ORDER BY mc.fecha_envio DESC
 ";

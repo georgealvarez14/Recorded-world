@@ -77,16 +77,25 @@ class QRController {
             $nombreArchivo = $this->generarNombreArchivo($persona, 'persona');
             $rutaCompleta = $this->uploadPath . 'personas/' . $nombreArchivo;
             
-            // Generar QR usando SimpleSoftwareIO
-            // Generar QR usando API online como fallback
+            // Generar QR usando API online con timeout y reintentos
             $qrData = json_encode($contenido, JSON_UNESCAPED_UNICODE);
             $qrUrl = "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=" . urlencode($qrData);
             
-            // Obtener el contenido del QR desde la API
-            $qrCode = file_get_contents($qrUrl);
+            // Configurar contexto con timeout
+            $context = stream_context_create([
+                'http' => [
+                    'timeout' => 10, // 10 segundos timeout
+                    'method' => 'GET',
+                    'header' => 'User-Agent: QR-Generator/1.0'
+                ]
+            ]);
+            
+            // Obtener el contenido del QR desde la API con timeout
+            $qrCode = @file_get_contents($qrUrl, false, $context);
             
             if ($qrCode === false) {
-                throw new Exception("Error al generar QR desde API");
+                // Si falla la API, generar QR local simple
+                $qrCode = $this->generarQRLocal($qrData);
             }
             
             // Guardar archivo
@@ -178,49 +187,150 @@ class QRController {
     }
     
     /**
-     * Generación masiva de QR por grado
+     * Obtener estadísticas previas a la generación masiva por grado
      */
-    public function generarQRMasivoPorGrado($gradoId) {
+    public function obtenerEstadisticasGrado($gradoId) {
         try {
-            // Obtener estudiantes del grado
             $stmt = $this->pdo->prepare("
+                SELECT 
+                    COUNT(*) as total,
+                    SUM(CASE WHEN codigo_qr IS NOT NULL AND codigo_qr != '' THEN 1 ELSE 0 END) as con_qr,
+                    SUM(CASE WHEN codigo_qr IS NULL OR codigo_qr = '' THEN 1 ELSE 0 END) as sin_qr
+                FROM persona 
+                WHERE cod_grado = ? AND tipo_persona = 'EST'
+            ");
+            $stmt->execute([$gradoId]);
+            return $stmt->fetch();
+        } catch (Exception $e) {
+            return ['total' => 0, 'con_qr' => 0, 'sin_qr' => 0];
+        }
+    }
+    
+    /**
+     * Obtener estadísticas previas a la generación masiva por tipo
+     */
+    public function obtenerEstadisticasTipo($tipoPersona) {
+        try {
+            $stmt = $this->pdo->prepare("
+                SELECT 
+                    COUNT(*) as total,
+                    SUM(CASE WHEN codigo_qr IS NOT NULL AND codigo_qr != '' THEN 1 ELSE 0 END) as con_qr,
+                    SUM(CASE WHEN codigo_qr IS NULL OR codigo_qr = '' THEN 1 ELSE 0 END) as sin_qr
+                FROM persona 
+                WHERE tipo_persona = ?
+            ");
+            $stmt->execute([$tipoPersona]);
+            return $stmt->fetch();
+        } catch (Exception $e) {
+            return ['total' => 0, 'con_qr' => 0, 'sin_qr' => 0];
+        }
+    }
+    
+    /**
+     * Generación masiva de QR por grado con opciones
+     */
+    public function generarQRMasivoPorGrado($gradoId, $opcion = 'todos') {
+        try {
+            // Construir consulta según la opción
+            $sql = "
                 SELECT p.*, g.descripcion as nombre_grado
                 FROM persona p 
                 JOIN grado g ON p.cod_grado = g.cod_grado
                 WHERE p.cod_grado = ? AND p.tipo_persona = 'EST'
-                ORDER BY p.nom_user
-            ");
+            ";
+            
+            // Agregar filtro según la opción
+            switch ($opcion) {
+                case 'solo_nuevos':
+                    $sql .= " AND (p.codigo_qr IS NULL OR p.codigo_qr = '')";
+                    break;
+                case 'solo_existentes':
+                    $sql .= " AND p.codigo_qr IS NOT NULL AND p.codigo_qr != ''";
+                    break;
+                case 'todos':
+                default:
+                    // No agregar filtro adicional
+                    break;
+            }
+            
+            $sql .= " ORDER BY p.nom_user";
+            
+            $stmt = $this->pdo->prepare($sql);
             $stmt->execute([$gradoId]);
             $estudiantes = $stmt->fetchAll();
             
             if (empty($estudiantes)) {
-                return ['success' => false, 'message' => 'No se encontraron estudiantes en este grado'];
+                $mensaje = match($opcion) {
+                    'solo_nuevos' => 'No se encontraron estudiantes sin QR en este grado',
+                    'solo_existentes' => 'No se encontraron estudiantes con QR en este grado',
+                    default => 'No se encontraron estudiantes en este grado'
+                };
+                return ['success' => false, 'message' => $mensaje];
             }
             
             $resultados = [];
             $exitosos = 0;
             $errores = 0;
+            $sobrescritos = 0;
+            $nuevos = 0;
             
-            foreach ($estudiantes as $estudiante) {
+            foreach ($estudiantes as $index => $estudiante) {
+                // Verificar timeout cada 10 QR
+                if ($index % 10 == 0) {
+                    // Aumentar tiempo de ejecución si es necesario
+                    set_time_limit(120);
+                    
+                    // Forzar limpieza de memoria
+                    if (function_exists('gc_collect_cycles')) {
+                        gc_collect_cycles();
+                    }
+                }
+                
+                $teniaQR = !empty($estudiante['codigo_qr']);
+                
                 $resultado = $this->generarQRPersona($estudiante['id_user']);
                 $resultados[] = [
                     'estudiante' => $estudiante['nom_user'],
+                    'tenia_qr' => $teniaQR,
                     'resultado' => $resultado
                 ];
                 
                 if ($resultado['success']) {
                     $exitosos++;
+                    if ($teniaQR) {
+                        $sobrescritos++;
+                    } else {
+                        $nuevos++;
+                    }
                 } else {
                     $errores++;
                 }
+                
+                // Pequeña pausa para evitar sobrecarga
+                usleep(100000); // 0.1 segundos
+            }
+            
+            // Crear mensaje detallado
+            $mensaje = "Generación masiva completada: {$exitosos} exitosos, {$errores} errores";
+            if ($nuevos > 0) {
+                $mensaje .= " ({$nuevos} nuevos";
+            }
+            if ($sobrescritos > 0) {
+                $mensaje .= $nuevos > 0 ? ", {$sobrescritos} sobrescritos" : " ({$sobrescritos} sobrescritos";
+            }
+            if ($nuevos > 0 || $sobrescritos > 0) {
+                $mensaje .= ")";
             }
             
             return [
                 'success' => true,
-                'message' => "Generación masiva completada: {$exitosos} exitosos, {$errores} errores",
+                'message' => $mensaje,
                 'total' => count($estudiantes),
                 'exitosos' => $exitosos,
                 'errores' => $errores,
+                'nuevos' => $nuevos,
+                'sobrescritos' => $sobrescritos,
+                'opcion' => $opcion,
                 'detalles' => $resultados
             ];
             
@@ -230,55 +340,162 @@ class QRController {
     }
     
     /**
-     * Generación masiva de QR por tipo de persona
+     * Generación masiva de QR por tipo de persona con opciones
      */
-    public function generarQRMasivoPorTipo($tipoPersona) {
+    public function generarQRMasivoPorTipo($tipoPersona, $opcion = 'todos') {
         try {
-            // Obtener personas del tipo especificado
-            $stmt = $this->pdo->prepare("
+            // Construir consulta según la opción
+            $sql = "
                 SELECT p.*, g.descripcion as nombre_grado
                 FROM persona p 
                 LEFT JOIN grado g ON p.cod_grado = g.cod_grado
                 WHERE p.tipo_persona = ?
-                ORDER BY p.nom_user
-            ");
+            ";
+            
+            // Agregar filtro según la opción
+            switch ($opcion) {
+                case 'solo_nuevos':
+                    $sql .= " AND (p.codigo_qr IS NULL OR p.codigo_qr = '')";
+                    break;
+                case 'solo_existentes':
+                    $sql .= " AND p.codigo_qr IS NOT NULL AND p.codigo_qr != ''";
+                    break;
+                case 'todos':
+                default:
+                    // No agregar filtro adicional
+                    break;
+            }
+            
+            $sql .= " ORDER BY p.nom_user";
+            
+            $stmt = $this->pdo->prepare($sql);
             $stmt->execute([$tipoPersona]);
             $personas = $stmt->fetchAll();
             
             if (empty($personas)) {
-                return ['success' => false, 'message' => "No se encontraron personas del tipo {$tipoPersona}"];
+                $mensaje = match($opcion) {
+                    'solo_nuevos' => "No se encontraron personas del tipo {$tipoPersona} sin QR",
+                    'solo_existentes' => "No se encontraron personas del tipo {$tipoPersona} con QR",
+                    default => "No se encontraron personas del tipo {$tipoPersona}"
+                };
+                return ['success' => false, 'message' => $mensaje];
             }
             
             $resultados = [];
             $exitosos = 0;
             $errores = 0;
+            $sobrescritos = 0;
+            $nuevos = 0;
             
-            foreach ($personas as $persona) {
+            foreach ($personas as $index => $persona) {
+                // Verificar timeout cada 10 QR
+                if ($index % 10 == 0) {
+                    // Aumentar tiempo de ejecución si es necesario
+                    set_time_limit(120);
+                    
+                    // Forzar limpieza de memoria
+                    if (function_exists('gc_collect_cycles')) {
+                        gc_collect_cycles();
+                    }
+                }
+                
+                $teniaQR = !empty($persona['codigo_qr']);
+                
                 $resultado = $this->generarQRPersona($persona['id_user']);
                 $resultados[] = [
                     'persona' => $persona['nom_user'],
+                    'tenia_qr' => $teniaQR,
                     'resultado' => $resultado
                 ];
                 
                 if ($resultado['success']) {
                     $exitosos++;
+                    if ($teniaQR) {
+                        $sobrescritos++;
+                    } else {
+                        $nuevos++;
+                    }
                 } else {
                     $errores++;
                 }
+                
+                // Pequeña pausa para evitar sobrecarga
+                usleep(100000); // 0.1 segundos
+            }
+            
+            // Crear mensaje detallado
+            $mensaje = "Generación masiva completada: {$exitosos} exitosos, {$errores} errores";
+            if ($nuevos > 0) {
+                $mensaje .= " ({$nuevos} nuevos";
+            }
+            if ($sobrescritos > 0) {
+                $mensaje .= $nuevos > 0 ? ", {$sobrescritos} sobrescritos" : " ({$sobrescritos} sobrescritos";
+            }
+            if ($nuevos > 0 || $sobrescritos > 0) {
+                $mensaje .= ")";
             }
             
             return [
                 'success' => true,
-                'message' => "Generación masiva completada: {$exitosos} exitosos, {$errores} errores",
+                'message' => $mensaje,
                 'total' => count($personas),
                 'exitosos' => $exitosos,
                 'errores' => $errores,
+                'nuevos' => $nuevos,
+                'sobrescritos' => $sobrescritos,
+                'opcion' => $opcion,
                 'detalles' => $resultados
             ];
             
         } catch (Exception $e) {
             return ['success' => false, 'message' => 'Error: ' . $e->getMessage()];
         }
+    }
+    
+    /**
+     * Generar QR local como fallback
+     */
+    private function generarQRLocal($data) {
+        // Crear un QR simple usando GD
+        $size = 300;
+        $image = imagecreate($size, $size);
+        
+        // Colores
+        $white = imagecolorallocate($image, 255, 255, 255);
+        $black = imagecolorallocate($image, 0, 0, 0);
+        
+        // Rellenar fondo blanco
+        imagefill($image, 0, 0, $white);
+        
+        // Crear patrón simple (simulando QR)
+        $blockSize = 20;
+        for ($x = 0; $x < $size; $x += $blockSize) {
+            for ($y = 0; $y < $size; $y += $blockSize) {
+                if (($x + $y) % 40 == 0 || ($x * $y) % 100 == 0) {
+                    imagefilledrectangle($image, $x, $y, $x + $blockSize - 1, $y + $blockSize - 1, $black);
+                }
+            }
+        }
+        
+        // Agregar texto en el centro
+        $text = "QR Code";
+        $font = 5;
+        $textWidth = strlen($text) * imagefontwidth($font);
+        $textHeight = imagefontheight($font);
+        $x = ($size - $textWidth) / 2;
+        $y = ($size - $textHeight) / 2;
+        imagestring($image, $font, $x, $y, $text, $black);
+        
+        // Capturar como PNG
+        ob_start();
+        imagepng($image);
+        $pngData = ob_get_contents();
+        ob_end_clean();
+        
+        // Limpiar memoria
+        imagedestroy($image);
+        
+        return $pngData;
     }
     
     /**

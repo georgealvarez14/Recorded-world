@@ -4,6 +4,73 @@ if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
     header('Location: index.php?accion=login');
     exit;
 }
+
+// Obtener ID de la persona
+$id_persona = $_GET['id'] ?? '';
+
+if (empty($id_persona)) {
+    $_SESSION['mensaje_error'] = 'ID de persona no especificado';
+    header('Location: index.php?accion=crud_personas');
+    exit;
+}
+
+// Obtener datos de la persona
+try {
+    $sql = "
+        SELECT p.*, g.descripcion as nombre_grado, c.descripcion as nombre_ciudad
+        FROM persona p 
+        LEFT JOIN grado g ON CONVERT(p.cod_grado USING utf8) = CONVERT(g.cod_grado USING utf8)
+        LEFT JOIN ciudad c ON CONVERT(p.ciudad USING utf8) = CONVERT(c.cod_ciudad USING utf8)
+        WHERE p.id_user = ?
+    ";
+    
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([$id_persona]);
+    $persona = $stmt->fetch();
+    
+    if (!$persona) {
+        $_SESSION['mensaje_error'] = 'Persona no encontrada';
+        header('Location: index.php?accion=crud_personas');
+        exit;
+    }
+    
+    // Verificar si tiene QR y obtener la ruta correcta
+    $tiene_qr = false;
+    $ruta_qr_correcta = '';
+    $ruta_web_qr = '';
+    
+    if (isset($persona['codigo_qr']) && !empty($persona['codigo_qr'])) {
+        $rutas_posibles = [
+            $persona['codigo_qr'],
+            '../' . $persona['codigo_qr'],
+            __DIR__ . '/../../' . $persona['codigo_qr'],
+            'uploads/qr/personas/' . basename($persona['codigo_qr'])
+        ];
+        
+        foreach ($rutas_posibles as $ruta) {
+            if (file_exists($ruta)) {
+                $tiene_qr = true;
+                $ruta_qr_correcta = $ruta;
+                
+                // Convertir a ruta web accesible
+                if (strpos($ruta, 'uploads/') === 0) {
+                    $ruta_web_qr = '/Recorded-world/' . $ruta;
+                } elseif (strpos($ruta, '../uploads/') === 0) {
+                    $ruta_web_qr = '/Recorded-world/' . substr($ruta, 3);
+                } else {
+                    $ruta_web_qr = '/Recorded-world/' . $persona['codigo_qr'];
+                }
+                break;
+            }
+        }
+    }
+    
+} catch (Exception $e) {
+    error_log("Error en ver_persona.php: " . $e->getMessage());
+    $_SESSION['mensaje_error'] = 'Error al cargar los datos de la persona: ' . $e->getMessage();
+    header('Location: index.php?accion=crud_personas');
+    exit;
+}
 ?>
 
 <!DOCTYPE html>
@@ -123,6 +190,31 @@ if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
             background: rgba(255, 255, 255, 0.95);
             border-radius: 15px;
             padding: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        
+        /* Estilos para visualización de QR */
+        .qr-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 200px;
+        }
+        
+        .qr-image {
+            transition: transform 0.3s ease;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        
+        .qr-image:hover {
+            transform: scale(1.05);
+        }
+        
+        .qr-section {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
             box-shadow: 0 10px 30px rgba(0,0,0,0.1);
         }
     </style>
@@ -361,7 +453,7 @@ if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
                         <div class="col-md-6">
                             <div class="info-item">
                                 <div class="info-label">
-                                    <i class="fas fa-phone-alt me-2"></i>Teléfono Alternativo
+                                    <i class="fas fa-phone-alt me-2"></i>Teléfono 2 del Acudiente
                                 </div>
                                 <div class="info-value"><?php echo $persona['telef_acudiente_dos']; ?></div>
                             </div>
@@ -450,6 +542,23 @@ if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
                                 </div>
                             </div>
                         </div>
+                        
+                        <?php if ($persona['contrasena_user']): ?>
+                        <div class="col-md-6">
+                            <div class="info-item">
+                                <div class="info-label">
+                                    <i class="fas fa-lock me-2"></i>Contraseña
+                                </div>
+                                <div class="info-value">
+                                    <span class="badge bg-success">
+                                        <i class="fas fa-check me-1"></i>Configurada
+                                    </span>
+                                    <small class="text-muted d-block">Longitud: <?php echo strlen($persona['contrasena_user']); ?> caracteres</small>
+                                </div>
+                            </div>
+                        </div>
+                        <?php endif; ?>
+                        
                     </div>
                 </div>
             </div>
@@ -462,25 +571,45 @@ if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
                         <i class="fas fa-qrcode me-2"></i>Código QR
                     </h5>
                     
-                    <?php if (isset($persona['codigo_qr']) && $persona['codigo_qr'] && file_exists($persona['codigo_qr'])): ?>
-                        <img src="<?php echo $persona['codigo_qr']; ?>" 
-                             alt="QR Code" class="qr-image">
-                        <p class="text-success mt-2">
-                            <i class="fas fa-check-circle me-1"></i>QR Generado
-                        </p>
-                        <a href="<?php echo $persona['codigo_qr']; ?>" 
-                           class="btn btn-success btn-sm" target="_blank">
-                            <i class="fas fa-external-link-alt me-1"></i>Ver QR
-                        </a>
+                    <?php if ($tiene_qr): ?>
+                        <div class="text-center">
+                            <div class="qr-container mb-3">
+                                <img src="<?php echo $ruta_web_qr; ?>" 
+                                     alt="QR Code de <?php echo htmlspecialchars($persona['nom_user']); ?>" 
+                                     class="qr-image img-fluid"
+                                     style="max-width: 200px; max-height: 200px; border: 2px solid #dee2e6; border-radius: 10px; padding: 10px; background: white;"
+                                     onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                                <div style="display: none; padding: 20px; border: 2px dashed #dee2e6; border-radius: 10px; background: #f8f9fa;">
+                                    <i class="fas fa-exclamation-triangle fa-2x text-warning mb-2"></i>
+                                    <p class="text-muted mb-0">Error al cargar el QR</p>
+                                    <small class="text-muted">Ruta: <?php echo $ruta_web_qr; ?></small>
+                                </div>
+                            </div>
+                            <p class="text-success mb-3">
+                                <i class="fas fa-check-circle me-1"></i>QR Generado
+                            </p>
+                            <div class="btn-group" role="group">
+                                <button type="button" class="btn btn-success btn-sm" 
+                                        data-bs-toggle="modal" data-bs-target="#qrModal" 
+                                        data-qr-src="<?php echo $ruta_web_qr; ?>"
+                                        data-persona-nombre="<?php echo htmlspecialchars($persona['nom_user']); ?>">
+                                    <i class="fas fa-eye me-1"></i>Ver QR
+                                </button>
+                                <a href="<?php echo $ruta_web_qr; ?>" 
+                                   class="btn btn-outline-success btn-sm" target="_blank">
+                                    <i class="fas fa-external-link-alt me-1"></i>Abrir
+                                </a>
+                            </div>
+                        </div>
                     <?php else: ?>
-                        <div class="text-muted">
+                        <div class="text-center text-muted">
                             <i class="fas fa-qrcode fa-3x mb-3"></i>
                             <p>No hay QR generado</p>
+                            <button type="button" class="btn btn-primary" 
+                                    onclick="generarQRIndividual(<?php echo $persona['id_user']; ?>, '<?php echo $persona['tipo_persona']; ?>', '<?php echo $persona['cod_grado'] ?? ''; ?>')">
+                                <i class="fas fa-plus me-1"></i>Generar QR
+                            </button>
                         </div>
-                        <a href="index.php?accion=generar_qr_persona&id=<?php echo $persona['id_user']; ?>" 
-                           class="btn btn-primary">
-                            <i class="fas fa-plus me-1"></i>Generar QR
-                        </a>
                     <?php endif; ?>
                 </div>
 
@@ -514,6 +643,26 @@ if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
         </div>
     </div>
 
+    <!-- Modal para ver QR -->
+    <div class="modal fade" id="qrModal" tabindex="-1" aria-labelledby="qrModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="qrModalLabel">
+                        <i class="fas fa-qrcode me-2"></i>Código QR
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body text-center" id="qrModalContent">
+                    <!-- Contenido del QR se carga aquí -->
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         function confirmarEliminar(id, nombre) {
@@ -521,6 +670,42 @@ if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
                 window.location.href = `index.php?accion=eliminar_persona_admin&id=${id}`;
             }
         }
+
+        // Función para generar QR individual
+        function generarQRIndividual(idUser, tipoPersona, grado) {
+            if (confirm('¿Desea generar un código QR para esta persona?')) {
+                // Mostrar indicador de carga
+                const button = event.target.closest('button');
+                const originalHTML = button.innerHTML;
+                button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generando...';
+                button.disabled = true;
+                
+                // Redirigir a la generación de QR
+                window.location.href = `index.php?accion=generar_qr_individual&id_user=${idUser}&tipo_persona=${tipoPersona}&grado=${grado}&from=ver_persona`;
+            }
+        }
+
+        // Modal para ver QR
+        document.addEventListener('DOMContentLoaded', function() {
+            const qrModal = document.getElementById('qrModal');
+            const qrModalContent = document.getElementById('qrModalContent');
+            
+            qrModal.addEventListener('show.bs.modal', function (event) {
+                const button = event.relatedTarget;
+                const qrSrc = button.getAttribute('data-qr-src');
+                const personaNombre = button.getAttribute('data-persona-nombre');
+                
+                qrModalContent.innerHTML = `
+                    <div class="mb-3">
+                        <img src="${qrSrc}" alt="Código QR de ${personaNombre}" class="img-fluid" style="max-width: 300px; border: 2px solid #dee2e6; border-radius: 10px;">
+                    </div>
+                    <p class="text-muted">
+                        <strong>Persona:</strong> ${personaNombre}<br>
+                        <strong>Archivo:</strong> ${qrSrc.split('/').pop()}
+                    </p>
+                `;
+            });
+        });
     </script>
 </body>
 </html>

@@ -17,7 +17,7 @@ $password = '';             // Contraseña (vacía por defecto en XAMPP)
 
 // Crear conexión
 try {
-    $pdo = new PDO("mysql:host=$host;dbname=$dbname;charset=utf8", $username, $password);
+    $pdo = new PDO("mysql:host=$host;dbname=$dbname;charset=utf8mb4", $username, $password);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 } catch (PDOException $e) {
     die("Error de conexión: " . $e->getMessage());
@@ -28,7 +28,9 @@ try {
 // ========================================
 
 // Iniciar sesión para mantener al usuario logueado
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 // ========================================
 // 3. TIPOS DE USUARIOS (ROLES)

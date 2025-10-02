@@ -1,11 +1,17 @@
 <?php
 
+// Configurar timeout para generación masiva
+set_time_limit(300); // 5 minutos
+ini_set('memory_limit', '256M');
+
 // Iniciar sesión
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 // Conectar a la base de datos
 try {
-    $pdo = new PDO("mysql:host=localhost;dbname=registro;charset=utf8", "root", "");
+    $pdo = new PDO("mysql:host=localhost;dbname=registro;charset=utf8mb4", "root", "");
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 } catch (PDOException $e) {
     die("Error de conexión: " . $e->getMessage());
@@ -48,8 +54,8 @@ function handlePhotoUpload($file, $persona_id) {
     return $target_file;
 }
 
-// Obtener la acción desde la URL
-$accion = $_GET['accion'] ?? 'inicio';
+// Obtener la acción desde la URL o POST
+$accion = $_GET['accion'] ?? $_POST['accion'] ?? 'inicio';
 
 // ===== SISTEMA DE RUTAS SIMPLIFICADO =====
 switch ($accion) {
@@ -327,12 +333,24 @@ switch ($accion) {
         $qrController = new QRController($pdo);
         
         $persona_id = $_GET['id'] ?? 0;
-        $resultado = $qrController->eliminarQRPersona($persona_id);
         
-        if ($resultado['success']) {
-            $_SESSION['mensaje_exito'] = $resultado['mensaje'];
+        // Obtener información de la persona y su QR
+        $stmt = $pdo->prepare("SELECT nom_user, codigo_qr FROM persona WHERE id_user = ?");
+        $stmt->execute([$persona_id]);
+        $persona = $stmt->fetch();
+        
+        if ($persona && $persona['codigo_qr']) {
+            // Extraer solo el nombre del archivo de la ruta completa
+            $nombreArchivo = basename($persona['codigo_qr']);
+            $resultado = $qrController->eliminarQR('personas', $nombreArchivo);
+            
+            if ($resultado['success']) {
+                $_SESSION['mensaje_exito'] = "✅ QR eliminado exitosamente para {$persona['nom_user']}";
+            } else {
+                $_SESSION['mensaje_error'] = "❌ Error al eliminar QR: " . $resultado['message'];
+            }
         } else {
-            $_SESSION['mensaje_error'] = $resultado['mensaje'];
+            $_SESSION['mensaje_error'] = "❌ No se encontró QR para esta persona";
         }
         
         header('Location: index.php?accion=crud_personas');
@@ -740,6 +758,576 @@ switch ($accion) {
         include '../src/vistas/admin/reportes_entrada.php';
         break;
     
+    case 'reportes':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        include '../src/vistas/admin/reportes.php';
+        break;
+    
+    // Control de Entrada a la Institución
+    case 'control_entrada':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        include '../src/vistas/admin/control_entrada.php';
+        break;
+    
+    case 'registrar_entrada':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'No autorizado']);
+            exit;
+        }
+        
+        $id_user = $_POST['id_user'] ?? null;
+        
+        if (!$id_user) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'ID de usuario requerido']);
+            exit;
+        }
+        
+        try {
+            // Verificar que el usuario existe
+            $stmt = $pdo->prepare("SELECT nom_user, tipo_persona, cod_grado FROM persona WHERE id_user = ?");
+            $stmt->execute([$id_user]);
+            $usuario = $stmt->fetch(PDO::FETCH_ASSOC);
+            
+            if (!$usuario) {
+                throw new Exception('Usuario no encontrado');
+            }
+            
+            // Verificar si ya se registró hoy
+            $stmt = $pdo->prepare("
+                SELECT id FROM entrada_institucion 
+                WHERE id_user = ? AND DATE(fecha_entrada) = CURDATE()
+            ");
+            $stmt->execute([$id_user]);
+            $registro_existente = $stmt->fetch();
+            
+            if ($registro_existente) {
+                throw new Exception('El usuario ya se registró hoy');
+            }
+            
+            // Determinar tipo de entrada basado en la hora
+            $hora_actual = date('H:i:s');
+            $tipo_entrada = 'normal';
+            $observaciones = 'Registrado por QR';
+            
+            // Lógica para determinar si es tardanza (ejemplo: después de las 7:30 AM)
+            if ($hora_actual > '07:30:00') {
+                $tipo_entrada = 'tardanza';
+                $observaciones = 'Registrado por QR - Tardanza';
+            }
+            
+            // Determinar jornada (mañana o tarde)
+            $jornada = ($hora_actual < '12:00:00') ? 'mañana' : 'tarde';
+            
+            // Insertar registro
+            $stmt = $pdo->prepare("
+                INSERT INTO entrada_institucion 
+                (id_user, fecha_entrada, hora_entrada, jornada, tipo_entrada, observaciones) 
+                VALUES (?, CURDATE(), CURTIME(), ?, ?, ?)
+            ");
+            $stmt->execute([$id_user, $jornada, $tipo_entrada, $observaciones]);
+            
+            header('Content-Type: application/json');
+            echo json_encode([
+                'success' => true,
+                'message' => 'Entrada registrada exitosamente',
+                'nombre' => $usuario['nom_user'],
+                'hora' => date('H:i:s'),
+                'tipo_entrada' => ucfirst($tipo_entrada)
+            ]);
+            
+        } catch (Exception $e) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+        }
+        break;
+    
+    case 'detalle_registro_entrada':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            echo '<div class="alert alert-danger">No autorizado</div>';
+            exit;
+        }
+        
+        $id = $_GET['id'] ?? null;
+        
+        if (!$id) {
+            echo '<div class="alert alert-danger">ID de registro requerido</div>';
+            exit;
+        }
+        
+        try {
+            $stmt = $pdo->prepare("
+                SELECT 
+                    ei.*,
+                    p.nom_user,
+                    p.tipo_persona,
+                    p.correo_user,
+                    g.descripcion as grado_descripcion,
+                    c.descripcion as ciudad_descripcion
+                FROM entrada_institucion ei
+                LEFT JOIN persona p ON ei.id_user = p.id_user
+                LEFT JOIN grado g ON p.cod_grado = g.cod_grado
+                LEFT JOIN ciudad c ON p.ciudad = c.cod_ciudad
+                WHERE ei.id = ?
+            ");
+            $stmt->execute([$id]);
+            $registro = $stmt->fetch(PDO::FETCH_ASSOC);
+            
+            if (!$registro) {
+                echo '<div class="alert alert-danger">Registro no encontrado</div>';
+                exit;
+            }
+            
+            $tipoClass = '';
+            $tipoIcon = '';
+            switch($registro['tipo_entrada']) {
+                case 'normal':
+                    $tipoClass = 'success';
+                    $tipoIcon = 'check-circle';
+                    break;
+                case 'tardanza':
+                    $tipoClass = 'warning';
+                    $tipoIcon = 'clock';
+                    break;
+                case 'ausente':
+                    $tipoClass = 'danger';
+                    $tipoIcon = 'times-circle';
+                    break;
+            }
+            
+            echo '
+            <div class="row">
+                <div class="col-md-6">
+                    <h6><i class="fas fa-user"></i> Información del Usuario</h6>
+                    <table class="table table-sm">
+                        <tr><td><strong>Nombre:</strong></td><td>' . htmlspecialchars($registro['nom_user']) . '</td></tr>
+                        <tr><td><strong>ID:</strong></td><td>' . $registro['id_user'] . '</td></tr>
+                        <tr><td><strong>Tipo:</strong></td><td>' . htmlspecialchars($registro['tipo_persona']) . '</td></tr>
+                        <tr><td><strong>Grado:</strong></td><td>' . htmlspecialchars($registro['grado_descripcion'] ?? 'N/A') . '</td></tr>
+                        <tr><td><strong>Ciudad:</strong></td><td>' . htmlspecialchars($registro['ciudad_descripcion'] ?? 'N/A') . '</td></tr>
+                        <tr><td><strong>Email:</strong></td><td>' . htmlspecialchars($registro['correo_user'] ?? 'N/A') . '</td></tr>
+                    </table>
+                </div>
+                <div class="col-md-6">
+                    <h6><i class="fas fa-clock"></i> Información del Registro</h6>
+                    <table class="table table-sm">
+                        <tr><td><strong>Fecha:</strong></td><td>' . date('d/m/Y', strtotime($registro['fecha_entrada'])) . '</td></tr>
+                        <tr><td><strong>Hora:</strong></td><td>' . date('H:i:s', strtotime($registro['hora_entrada'])) . '</td></tr>
+                        <tr><td><strong>Jornada:</strong></td><td><span class="badge bg-info">' . ucfirst($registro['jornada']) . '</span></td></tr>
+                        <tr><td><strong>Tipo:</strong></td><td><span class="badge bg-' . $tipoClass . '"><i class="fas fa-' . $tipoIcon . '"></i> ' . ucfirst($registro['tipo_entrada']) . '</span></td></tr>
+                        <tr><td><strong>Observaciones:</strong></td><td>' . htmlspecialchars($registro['observaciones'] ?? 'N/A') . '</td></tr>
+                    </table>
+                </div>
+            </div>
+            ';
+            
+        } catch (Exception $e) {
+            echo '<div class="alert alert-danger">Error: ' . htmlspecialchars($e->getMessage()) . '</div>';
+        }
+        break;
+    
+    // Gestión de Responsables de Eventos
+    case 'evento_responsables':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        include '../src/vistas/admin/evento_responsables.php';
+        break;
+    
+    case 'asignar_responsable_evento':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'No autorizado']);
+            exit;
+        }
+        
+        $cod_evento = $_POST['cod_evento'] ?? null;
+        $id_responsable = $_POST['id_responsable'] ?? null;
+        $tipo_responsabilidad = $_POST['tipo_responsabilidad'] ?? null;
+        $observaciones = $_POST['observaciones'] ?? null;
+        
+        if (!$cod_evento || !$id_responsable || !$tipo_responsabilidad) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Datos requeridos faltantes']);
+            exit;
+        }
+        
+        try {
+            // Verificar que el evento existe
+            $stmt = $pdo->prepare("SELECT nom_evento FROM evento WHERE cod_evento = ?");
+            $stmt->execute([$cod_evento]);
+            $evento = $stmt->fetch();
+            
+            if (!$evento) {
+                throw new Exception('Evento no encontrado');
+            }
+            
+            // Verificar que el docente existe
+            $stmt = $pdo->prepare("SELECT nom_user FROM persona WHERE id_user = ? AND tipo_persona = 'DOC'");
+            $stmt->execute([$id_responsable]);
+            $docente = $stmt->fetch();
+            
+            if (!$docente) {
+                throw new Exception('Docente no encontrado');
+            }
+            
+            // Verificar que no esté ya asignado
+            $stmt = $pdo->prepare("
+                SELECT id FROM evento_responsable 
+                WHERE cod_evento = ? AND id_responsable = ? AND activo = 1
+            ");
+            $stmt->execute([$cod_evento, $id_responsable]);
+            $ya_asignado = $stmt->fetch();
+            
+            if ($ya_asignado) {
+                throw new Exception('El docente ya está asignado a este evento');
+            }
+            
+            // Insertar asignación
+            $stmt = $pdo->prepare("
+                INSERT INTO evento_responsable 
+                (cod_evento, id_responsable, tipo_responsabilidad, observaciones) 
+                VALUES (?, ?, ?, ?)
+            ");
+            $stmt->execute([$cod_evento, $id_responsable, $tipo_responsabilidad, $observaciones]);
+            
+            header('Content-Type: application/json');
+            echo json_encode([
+                'success' => true,
+                'message' => 'Responsable asignado exitosamente'
+            ]);
+            
+        } catch (Exception $e) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+        }
+        break;
+    
+    case 'obtener_responsable':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'No autorizado']);
+            exit;
+        }
+        
+        $id = $_GET['id'] ?? null;
+        
+        if (!$id) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'ID requerido']);
+            exit;
+        }
+        
+        try {
+            $stmt = $pdo->prepare("
+                SELECT * FROM evento_responsable WHERE id = ?
+            ");
+            $stmt->execute([$id]);
+            $responsable = $stmt->fetch(PDO::FETCH_ASSOC);
+            
+            if (!$responsable) {
+                throw new Exception('Responsable no encontrado');
+            }
+            
+            header('Content-Type: application/json');
+            echo json_encode([
+                'success' => true,
+                'responsable' => $responsable
+            ]);
+            
+        } catch (Exception $e) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+        }
+        break;
+    
+    case 'actualizar_responsable_evento':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'No autorizado']);
+            exit;
+        }
+        
+        $id = $_POST['id'] ?? null;
+        $tipo_responsabilidad = $_POST['tipo_responsabilidad'] ?? null;
+        $observaciones = $_POST['observaciones'] ?? null;
+        
+        if (!$id || !$tipo_responsabilidad) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Datos requeridos faltantes']);
+            exit;
+        }
+        
+        try {
+            $stmt = $pdo->prepare("
+                UPDATE evento_responsable 
+                SET tipo_responsabilidad = ?, observaciones = ? 
+                WHERE id = ?
+            ");
+            $stmt->execute([$tipo_responsabilidad, $observaciones, $id]);
+            
+            header('Content-Type: application/json');
+            echo json_encode([
+                'success' => true,
+                'message' => 'Responsable actualizado exitosamente'
+            ]);
+            
+        } catch (Exception $e) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+        }
+        break;
+    
+    case 'eliminar_responsable_evento':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'No autorizado']);
+            exit;
+        }
+        
+        $id = $_POST['id'] ?? null;
+        
+        if (!$id) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'ID requerido']);
+            exit;
+        }
+        
+        try {
+            // Marcar como inactivo en lugar de eliminar
+            $stmt = $pdo->prepare("
+                UPDATE evento_responsable 
+                SET activo = 0 
+                WHERE id = ?
+            ");
+            $stmt->execute([$id]);
+            
+            header('Content-Type: application/json');
+            echo json_encode([
+                'success' => true,
+                'message' => 'Responsable eliminado exitosamente'
+            ]);
+            
+        } catch (Exception $e) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+        }
+        break;
+    
+    // Gestión de Mensajes de Contacto
+    case 'mensajes_contacto':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        include '../src/vistas/admin/mensajes_contacto.php';
+        break;
+    
+    case 'ver_mensaje_contacto':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            echo '<div class="alert alert-danger">No autorizado</div>';
+            exit;
+        }
+        
+        $id = $_GET['id'] ?? null;
+        
+        if (!$id) {
+            echo '<div class="alert alert-danger">ID de mensaje requerido</div>';
+            exit;
+        }
+        
+        try {
+            $stmt = $pdo->prepare("SELECT * FROM mensajes_contacto WHERE id = ?");
+            $stmt->execute([$id]);
+            $mensaje = $stmt->fetch(PDO::FETCH_ASSOC);
+            
+            if (!$mensaje) {
+                echo '<div class="alert alert-danger">Mensaje no encontrado</div>';
+                exit;
+            }
+            
+            // Marcar como leído si es nuevo
+            if ($mensaje['estado'] === 'nuevo') {
+                $stmt = $pdo->prepare("UPDATE mensajes_contacto SET estado = 'leido' WHERE id = ?");
+                $stmt->execute([$id]);
+            }
+            
+            $estadoClass = '';
+            $estadoIcon = '';
+            switch($mensaje['estado']) {
+                case 'nuevo':
+                    $estadoClass = 'danger';
+                    $estadoIcon = 'exclamation-circle';
+                    break;
+                case 'leido':
+                    $estadoClass = 'info';
+                    $estadoIcon = 'eye';
+                    break;
+                case 'respondido':
+                    $estadoClass = 'success';
+                    $estadoIcon = 'check-circle';
+                    break;
+                case 'archivado':
+                    $estadoClass = 'secondary';
+                    $estadoIcon = 'archive';
+                    break;
+            }
+            
+            echo '
+            <div class="row">
+                <div class="col-md-8">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5><i class="fas fa-envelope"></i> ' . htmlspecialchars($mensaje['asunto']) . '</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <strong>Mensaje:</strong>
+                                <div class="mt-2 p-3 bg-light rounded">
+                                    ' . nl2br(htmlspecialchars($mensaje['mensaje'])) . '
+                                </div>
+                            </div>
+                            
+                            ' . ($mensaje['respuesta'] ? '
+                            <div class="mb-3">
+                                <strong>Respuesta:</strong>
+                                <div class="mt-2 p-3 bg-success text-white rounded">
+                                    ' . nl2br(htmlspecialchars($mensaje['respuesta'])) . '
+                                </div>
+                                <small class="text-muted">
+                                    Respondido el ' . date('d/m/Y H:i', strtotime($mensaje['fecha_respuesta'])) . ' por ' . htmlspecialchars($mensaje['respondido_por']) . '
+                                </small>
+                            </div>
+                            ' : '') . '
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card">
+                        <div class="card-header">
+                            <h6><i class="fas fa-user"></i> Información del Remitente</h6>
+                        </div>
+                        <div class="card-body">
+                            <table class="table table-sm">
+                                <tr><td><strong>Nombre:</strong></td><td>' . htmlspecialchars($mensaje['nombre']) . '</td></tr>
+                                <tr><td><strong>Email:</strong></td><td>' . htmlspecialchars($mensaje['email']) . '</td></tr>
+                                ' . ($mensaje['telefono'] ? '<tr><td><strong>Teléfono:</strong></td><td>' . htmlspecialchars($mensaje['telefono']) . '</td></tr>' : '') . '
+                                <tr><td><strong>Estado:</strong></td><td><span class="badge bg-' . $estadoClass . '"><i class="fas fa-' . $estadoIcon . '"></i> ' . ucfirst($mensaje['estado']) . '</span></td></tr>
+                                <tr><td><strong>Fecha:</strong></td><td>' . date('d/m/Y H:i', strtotime($mensaje['fecha_envio'])) . '</td></tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            ';
+            
+        } catch (Exception $e) {
+            echo '<div class="alert alert-danger">Error: ' . htmlspecialchars($e->getMessage()) . '</div>';
+        }
+        break;
+    
+    case 'responder_mensaje_contacto':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'No autorizado']);
+            exit;
+        }
+        
+        $id = $_POST['id'] ?? null;
+        $respuesta = $_POST['respuesta'] ?? null;
+        
+        if (!$id || !$respuesta) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Datos requeridos faltantes']);
+            exit;
+        }
+        
+        try {
+            $stmt = $pdo->prepare("
+                UPDATE mensajes_contacto 
+                SET estado = 'respondido', 
+                    respuesta = ?, 
+                    fecha_respuesta = NOW(), 
+                    respondido_por = ? 
+                WHERE id = ?
+            ");
+            $stmt->execute([$respuesta, $_SESSION['usuario_nombre'] ?? 'Administrador', $id]);
+            
+            header('Content-Type: application/json');
+            echo json_encode([
+                'success' => true,
+                'message' => 'Respuesta enviada exitosamente'
+            ]);
+            
+        } catch (Exception $e) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+        }
+        break;
+    
+    case 'cambiar_estado_mensaje':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'No autorizado']);
+            exit;
+        }
+        
+        $id = $_POST['id'] ?? null;
+        $estado = $_POST['estado'] ?? null;
+        
+        if (!$id || !$estado) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Datos requeridos faltantes']);
+            exit;
+        }
+        
+        try {
+            $stmt = $pdo->prepare("UPDATE mensajes_contacto SET estado = ? WHERE id = ?");
+            $stmt->execute([$estado, $id]);
+            
+            header('Content-Type: application/json');
+            echo json_encode([
+                'success' => true,
+                'message' => 'Estado actualizado exitosamente'
+            ]);
+            
+        } catch (Exception $e) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+        }
+        break;
+    
+    case 'marcar_todos_leidos':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'No autorizado']);
+            exit;
+        }
+        
+        try {
+            $stmt = $pdo->prepare("UPDATE mensajes_contacto SET estado = 'leido' WHERE estado = 'nuevo'");
+            $stmt->execute();
+            
+            header('Content-Type: application/json');
+            echo json_encode([
+                'success' => true,
+                'message' => 'Todos los mensajes marcados como leídos'
+            ]);
+            
+        } catch (Exception $e) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+        }
+        break;
+    
     // Gestión de Peticiones de Eventos de Docentes
     case 'peticiones_eventos_admin':
         if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
@@ -793,6 +1381,330 @@ switch ($accion) {
         
         header('Location: index.php?accion=peticiones_eventos_admin');
         exit;
+        break;
+    
+    case 'ver_peticion_evento':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            echo '<div class="alert alert-danger">No autorizado</div>';
+            exit;
+        }
+        
+        $id = $_GET['id'] ?? null;
+        
+        if (!$id) {
+            echo '<div class="alert alert-danger">ID de petición requerido</div>';
+            exit;
+        }
+        
+        try {
+            $stmt = $pdo->prepare("
+                SELECT 
+                    pe.*,
+                    p.nom_user as docente_nombre,
+                    p.correo_user as docente_email,
+                    p.telef_user as docente_telefono
+                FROM peticiones_evento pe
+                LEFT JOIN persona p ON pe.docente_id = p.id_user
+                WHERE pe.id = ?
+            ");
+            $stmt->execute([$id]);
+            $peticion = $stmt->fetch(PDO::FETCH_ASSOC);
+            
+            if (!$peticion) {
+                echo '<div class="alert alert-danger">Petición no encontrada</div>';
+                exit;
+            }
+            
+            $estadoClass = '';
+            $estadoIcon = '';
+            switch($peticion['estado']) {
+                case 'PENDIENTE':
+                    $estadoClass = 'warning';
+                    $estadoIcon = 'clock';
+                    break;
+                case 'APROBADA':
+                    $estadoClass = 'success';
+                    $estadoIcon = 'check-circle';
+                    break;
+                case 'RECHAZADA':
+                    $estadoClass = 'danger';
+                    $estadoIcon = 'times-circle';
+                    break;
+            }
+            
+            echo '
+            <div class="row">
+                <div class="col-md-8">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5><i class="fas fa-calendar-plus"></i> ' . htmlspecialchars($peticion['nombre_evento']) . '</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <strong>Descripción:</strong>
+                                <div class="mt-2 p-3 bg-light rounded">
+                                    ' . nl2br(htmlspecialchars($peticion['descripcion'])) . '
+                                </div>
+                            </div>
+                            
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <table class="table table-sm">
+                                        <tr><td><strong>Fecha Propuesta:</strong></td><td>' . date('d/m/Y', strtotime($peticion['fecha_propuesta'])) . '</td></tr>
+                                        <tr><td><strong>Hora Propuesta:</strong></td><td>' . date('H:i', strtotime($peticion['hora_propuesta'])) . '</td></tr>
+                                        <tr><td><strong>Ubicación:</strong></td><td>' . htmlspecialchars($peticion['ubicacion']) . '</td></tr>
+                                        <tr><td><strong>Materia:</strong></td><td>' . htmlspecialchars($peticion['materia']) . '</td></tr>
+                                    </table>
+                                </div>
+                                <div class="col-md-6">
+                                    <table class="table table-sm">
+                                        <tr><td><strong>Estado:</strong></td><td><span class="badge bg-' . $estadoClass . '"><i class="fas fa-' . $estadoIcon . '"></i> ' . $peticion['estado'] . '</span></td></tr>
+                                        <tr><td><strong>Fecha Petición:</strong></td><td>' . date('d/m/Y H:i', strtotime($peticion['fecha_peticion'])) . '</td></tr>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card">
+                        <div class="card-header">
+                            <h6><i class="fas fa-user-tie"></i> Información del Docente</h6>
+                        </div>
+                        <div class="card-body">
+                            <table class="table table-sm">
+                                <tr><td><strong>Nombre:</strong></td><td>' . htmlspecialchars($peticion['docente_nombre']) . '</td></tr>
+                                <tr><td><strong>Email:</strong></td><td>' . htmlspecialchars($peticion['docente_email']) . '</td></tr>
+                                <tr><td><strong>Teléfono:</strong></td><td>' . htmlspecialchars($peticion['docente_telefono']) . '</td></tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            ';
+            
+        } catch (Exception $e) {
+            echo '<div class="alert alert-danger">Error: ' . htmlspecialchars($e->getMessage()) . '</div>';
+        }
+        break;
+    
+    case 'aprobar_todas_peticiones':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'No autorizado']);
+            exit;
+        }
+        
+        try {
+            // Obtener todas las peticiones pendientes
+            $stmt = $pdo->prepare("SELECT * FROM peticiones_evento WHERE estado = 'PENDIENTE'");
+            $stmt->execute();
+            $peticiones = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            
+            $aprobadas = 0;
+            $errores = 0;
+            
+            foreach ($peticiones as $peticion) {
+                try {
+                    // Generar código único para el evento
+                    $cod_evento = 'EVT' . str_pad(rand(100, 999), 3, '0', STR_PAD_LEFT);
+                    
+                    // Verificar que el código no exista
+                    $stmt = $pdo->prepare("SELECT cod_evento FROM evento WHERE cod_evento = ?");
+                    $stmt->execute([$cod_evento]);
+                    while ($stmt->fetch()) {
+                        $cod_evento = 'EVT' . str_pad(rand(100, 999), 3, '0', STR_PAD_LEFT);
+                        $stmt->execute([$cod_evento]);
+                    }
+                    
+                    // Crear el evento
+                    $stmt = $pdo->prepare("
+                        INSERT INTO evento 
+                        (cod_evento, nom_evento, descripcion, fecha_inicio, hora, ubicacion, materia) 
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ");
+                    $stmt->execute([
+                        $cod_evento,
+                        $peticion['nombre_evento'],
+                        $peticion['descripcion'],
+                        $peticion['fecha_propuesta'],
+                        $peticion['hora_propuesta'],
+                        $peticion['ubicacion'],
+                        $peticion['materia']
+                    ]);
+                    
+                    // Marcar petición como aprobada
+                    $stmt = $pdo->prepare("UPDATE peticiones_evento SET estado = 'APROBADA' WHERE id = ?");
+                    $stmt->execute([$peticion['id']]);
+                    
+                    $aprobadas++;
+                    
+                } catch (Exception $e) {
+                    $errores++;
+                }
+            }
+            
+            header('Content-Type: application/json');
+            echo json_encode([
+                'success' => true,
+                'message' => "Se aprobaron {$aprobadas} peticiones. Errores: {$errores}"
+            ]);
+            
+        } catch (Exception $e) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+        }
+        break;
+    
+    // Gestión de Registro de Participantes en Eventos
+    case 'registro_participantes':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        include '../src/vistas/admin/registro_participantes.php';
+        break;
+    
+    case 'registrar_participante_evento':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'No autorizado']);
+            exit;
+        }
+        
+        $cod_evento = $_POST['cod_evento'] ?? null;
+        $id_user = $_POST['id_user'] ?? null;
+        
+        if (!$cod_evento || !$id_user) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Datos requeridos faltantes']);
+            exit;
+        }
+        
+        try {
+            // Verificar que el evento existe
+            $stmt = $pdo->prepare("SELECT nom_evento FROM evento WHERE cod_evento = ?");
+            $stmt->execute([$cod_evento]);
+            $evento = $stmt->fetch();
+            
+            if (!$evento) {
+                throw new Exception('Evento no encontrado');
+            }
+            
+            // Verificar que la persona existe
+            $stmt = $pdo->prepare("SELECT nom_user FROM persona WHERE id_user = ?");
+            $stmt->execute([$id_user]);
+            $persona = $stmt->fetch();
+            
+            if (!$persona) {
+                throw new Exception('Persona no encontrada');
+            }
+            
+            // Verificar que no esté ya registrado
+            $stmt = $pdo->prepare("
+                SELECT id_user FROM registro_participante 
+                WHERE cod_evento = ? AND id_user = ?
+            ");
+            $stmt->execute([$cod_evento, $id_user]);
+            $ya_registrado = $stmt->fetch();
+            
+            if ($ya_registrado) {
+                throw new Exception('La persona ya está registrada en este evento');
+            }
+            
+            // Insertar registro
+            $stmt = $pdo->prepare("
+                INSERT INTO registro_participante 
+                (cod_evento, id_user, fecha_llegada) 
+                VALUES (?, ?, NOW())
+            ");
+            $stmt->execute([$cod_evento, $id_user]);
+            
+            header('Content-Type: application/json');
+            echo json_encode([
+                'success' => true,
+                'message' => 'Participante registrado exitosamente'
+            ]);
+            
+        } catch (Exception $e) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+        }
+        break;
+    
+    case 'registrar_salida_participante':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'No autorizado']);
+            exit;
+        }
+        
+        $id_user = $_POST['id_user'] ?? null;
+        $cod_evento = $_POST['cod_evento'] ?? null;
+        
+        if (!$id_user || !$cod_evento) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Datos requeridos faltantes']);
+            exit;
+        }
+        
+        try {
+            $stmt = $pdo->prepare("
+                UPDATE registro_participante 
+                SET hora_salida = NOW() 
+                WHERE cod_evento = ? AND id_user = ? AND hora_salida IS NULL
+            ");
+            $stmt->execute([$cod_evento, $id_user]);
+            
+            if ($stmt->rowCount() > 0) {
+                header('Content-Type: application/json');
+                echo json_encode([
+                    'success' => true,
+                    'message' => 'Salida registrada exitosamente'
+                ]);
+            } else {
+                throw new Exception('No se pudo registrar la salida');
+            }
+            
+        } catch (Exception $e) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+        }
+        break;
+    
+    case 'eliminar_participante_evento':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'No autorizado']);
+            exit;
+        }
+        
+        $id_user = $_POST['id_user'] ?? null;
+        $cod_evento = $_POST['cod_evento'] ?? null;
+        
+        if (!$id_user || !$cod_evento) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Datos requeridos faltantes']);
+            exit;
+        }
+        
+        try {
+            $stmt = $pdo->prepare("
+                DELETE FROM registro_participante 
+                WHERE cod_evento = ? AND id_user = ?
+            ");
+            $stmt->execute([$cod_evento, $id_user]);
+            
+            header('Content-Type: application/json');
+            echo json_encode([
+                'success' => true,
+                'message' => 'Participante eliminado exitosamente'
+            ]);
+            
+        } catch (Exception $e) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+        }
         break;
     
     // === PROCESAMIENTO DE FORMULARIOS ADMIN ===
@@ -965,10 +1877,79 @@ switch ($accion) {
         }
         break;
     
-    // FUNCIONALIDAD DE ELIMINACIÓN DESHABILITADA POR SEGURIDAD
+    // Eliminar persona
     case 'eliminar_persona_admin':
-        $_SESSION['mensaje_error'] = 'La funcionalidad de eliminación de personas ha sido deshabilitada por seguridad.';
-        header('Location: index.php?accion=inicio');
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        $persona_id = $_GET['id'] ?? 0;
+        
+        if ($persona_id) {
+            try {
+                // Obtener información de la persona antes de eliminar
+                $stmt = $pdo->prepare("SELECT nom_user, codigo_qr FROM persona WHERE id_user = ?");
+                $stmt->execute([$persona_id]);
+                $persona = $stmt->fetch();
+                
+                if ($persona) {
+                    $nombre_persona = $persona['nom_user'];
+                    
+                    // Eliminar QR si existe
+                    if ($persona['codigo_qr'] && file_exists($persona['codigo_qr'])) {
+                        unlink($persona['codigo_qr']);
+                    }
+                    
+                    // Eliminar participaciones en eventos (si la tabla existe)
+                    try {
+                        $stmt = $pdo->prepare("DELETE FROM participante WHERE id_user = ?");
+                        $stmt->execute([$persona_id]);
+                    } catch (Exception $e) {
+                        // Tabla no existe, continuar
+                    }
+                    
+                    // Eliminar asistencia a eventos (si la tabla existe)
+                    try {
+                        $stmt = $pdo->prepare("DELETE FROM asistencia_evento WHERE id_user = ?");
+                        $stmt->execute([$persona_id]);
+                    } catch (Exception $e) {
+                        // Tabla no existe, continuar
+                    }
+                    
+                    // Eliminar mensajes de contacto (si la tabla existe)
+                    try {
+                        $stmt = $pdo->prepare("DELETE FROM mensaje_contacto WHERE id_user = ?");
+                        $stmt->execute([$persona_id]);
+                    } catch (Exception $e) {
+                        // Tabla no existe, continuar
+                    }
+                    
+                    // Eliminar peticiones de eventos (si la tabla existe)
+                    try {
+                        $stmt = $pdo->prepare("DELETE FROM peticion_evento WHERE docente_id = ?");
+                        $stmt->execute([$persona_id]);
+                    } catch (Exception $e) {
+                        // Tabla no existe, continuar
+                    }
+                    
+                    // Eliminar la persona
+                    $stmt = $pdo->prepare("DELETE FROM persona WHERE id_user = ?");
+                    $stmt->execute([$persona_id]);
+                    
+                    $_SESSION['mensaje_exito'] = "✅ Persona '{$nombre_persona}' eliminada exitosamente";
+                } else {
+                    $_SESSION['mensaje_error'] = "❌ Persona no encontrada";
+                }
+            } catch (Exception $e) {
+                error_log("Error eliminando persona: " . $e->getMessage());
+                $_SESSION['mensaje_error'] = "❌ Error al eliminar persona: " . $e->getMessage();
+            }
+        } else {
+            $_SESSION['mensaje_error'] = "❌ ID de persona no especificado";
+        }
+        
+        header('Location: index.php?accion=crud_personas');
         exit;
         break;
     
@@ -980,14 +1961,89 @@ switch ($accion) {
         }
         
         $nombre = $_POST['nombre'] ?? '';
-        $fecha = $_POST['fecha'] ?? '';
+        $fecha_inicio = $_POST['fecha_inicio'] ?? '';
+        $fecha_fin = $_POST['fecha_fin'] ?? null;
         $descripcion = $_POST['descripcion'] ?? '';
         $materia = $_POST['materia'] ?? null;
         $ubicacion = $_POST['ubicacion'] ?? '';
+        $hora = $_POST['hora'] ?? null;
+        $duracion = $_POST['duracion'] ?? null;
+        $aforo_max = $_POST['aforo_max'] ?? null;
+        $tipo_jornada = $_POST['tipo_jornada'] ?? null;
         
-        $stmt = $pdo->prepare("INSERT INTO evento (nom_evento, fecha_inicio, descripcion_evento, cod_materia, ubicacion) VALUES (?, ?, ?, ?, ?)");
-        $stmt->execute([$nombre, $fecha, $descripcion, $materia, $ubicacion]);
+        // Validaciones de fechas
+        if (empty($fecha_inicio)) {
+            $_SESSION['error'] = 'La fecha de inicio es obligatoria.';
+            header('Location: index.php?accion=crear_evento_admin');
+            exit;
+        }
         
+        // Validar que la fecha de inicio no sea anterior a ahora
+        $ahora = date('Y-m-d H:i:s');
+        if ($fecha_inicio < $ahora) {
+            $_SESSION['error'] = 'La fecha y hora de inicio no puede ser anterior a ahora.';
+            header('Location: index.php?accion=crear_evento_admin');
+            exit;
+        }
+        
+        // Validar que la fecha de fin sea posterior a la fecha de inicio
+        if ($fecha_fin) {
+            // Si es el mismo día, validar que la hora de inicio sea antes que la hora de fin
+            $fechaInicioSolo = date('Y-m-d', strtotime($fecha_inicio));
+            $fechaFinSolo = date('Y-m-d', strtotime($fecha_fin));
+            
+            if ($fechaInicioSolo === $fechaFinSolo) {
+                // Mismo día: validar que la hora de inicio sea antes que la hora de fin
+                $horaInicio = date('H:i:s', strtotime($fecha_inicio));
+                $horaFin = date('H:i:s', strtotime($fecha_fin));
+                
+                if ($horaInicio >= $horaFin) {
+                    $_SESSION['error'] = 'Si el evento es el mismo día, la hora de inicio debe ser antes que la hora de fin.';
+                    header('Location: index.php?accion=crear_evento_admin');
+                    exit;
+                }
+            } else if (strtotime($fecha_fin) <= strtotime($fecha_inicio)) {
+                // Días diferentes: validar que la fecha de fin sea posterior
+                $_SESSION['error'] = 'La fecha de fin no puede ser anterior o igual a la fecha de inicio.';
+                header('Location: index.php?accion=crear_evento_admin');
+                exit;
+            }
+        }
+        
+        // Generar código único para el evento
+        $cod_evento = 'EVT' . str_pad(rand(1, 999999), 6, '0', STR_PAD_LEFT);
+        
+        // Verificar que el código no exista
+        $stmt_check = $pdo->prepare("SELECT COUNT(*) FROM evento WHERE cod_evento = ?");
+        $stmt_check->execute([$cod_evento]);
+        while ($stmt_check->fetchColumn() > 0) {
+            $cod_evento = 'EVT' . str_pad(rand(1, 999999), 6, '0', STR_PAD_LEFT);
+            $stmt_check->execute([$cod_evento]);
+        }
+        
+        // Manejar subida de foto del evento
+        $foto_evento = null;
+        if (isset($_FILES['foto_evento']) && $_FILES['foto_evento']['error'] === UPLOAD_ERR_OK) {
+            $upload_dir = '../uploads/eventos/';
+            if (!is_dir($upload_dir)) {
+                mkdir($upload_dir, 0777, true);
+            }
+            
+            $file_extension = pathinfo($_FILES['foto_evento']['name'], PATHINFO_EXTENSION);
+            $foto_evento = 'evento_' . $cod_evento . '_' . time() . '.' . $file_extension;
+            $upload_path = $upload_dir . $foto_evento;
+            
+            if (move_uploaded_file($_FILES['foto_evento']['tmp_name'], $upload_path)) {
+                $foto_evento = 'uploads/eventos/' . $foto_evento;
+            } else {
+                $foto_evento = null;
+            }
+        }
+        
+        $stmt = $pdo->prepare("INSERT INTO evento (cod_evento, nom_evento, fecha_inicio, fecha_final, descripcion, materia, ubicacion, hora, duracion, aforo_max, tipo_jornada, foto_evento) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt->execute([$cod_evento, $nombre, $fecha_inicio, $fecha_fin, $descripcion, $materia, $ubicacion, $hora, $duracion, $aforo_max, $tipo_jornada, $foto_evento]);
+        
+        $_SESSION['mensaje_exito'] = "✅ Evento '{$nombre}' creado exitosamente";
         header('Location: index.php?accion=crud_eventos');
         exit;
         break;
@@ -998,18 +2054,70 @@ switch ($accion) {
             exit;
         }
         
-        $id = $_POST['id'] ?? 0;
+        $cod_evento = $_POST['cod_evento'] ?? '';
         $nombre = $_POST['nombre'] ?? '';
-        $fecha = $_POST['fecha'] ?? '';
+        $fecha_inicio = $_POST['fecha_inicio'] ?? '';
+        $fecha_fin = $_POST['fecha_fin'] ?? null;
         $descripcion = $_POST['descripcion'] ?? '';
         $materia = $_POST['materia'] ?? null;
         $ubicacion = $_POST['ubicacion'] ?? '';
+        $duracion = $_POST['duracion'] ?? null;
+        $aforo_max = $_POST['aforo_max'] ?? null;
+        $hora = $_POST['hora'] ?? null;
+        $tipo_jornada = $_POST['tipo_jornada'] ?? null;
         
-        $stmt = $pdo->prepare("UPDATE evento SET nom_evento = ?, fecha_inicio = ?, descripcion_evento = ?, cod_materia = ?, ubicacion = ? WHERE cod_evento = ?");
-        $stmt->execute([$nombre, $fecha, $descripcion, $materia, $ubicacion, $id]);
+        // Validaciones
+        if (empty($cod_evento) || empty($nombre) || empty($fecha_inicio)) {
+            $_SESSION['error'] = 'Los campos obligatorios no pueden estar vacíos.';
+            header('Location: index.php?accion=editar_evento_admin&id=' . $cod_evento);
+            exit;
+        }
         
-        header('Location: index.php?accion=crud_eventos');
-        exit;
+        // Validar que la fecha de fin sea posterior a la fecha de inicio
+        if ($fecha_fin && $fecha_fin < $fecha_inicio) {
+            $_SESSION['error'] = 'La fecha de fin no puede ser anterior a la fecha de inicio.';
+            header('Location: index.php?accion=editar_evento_admin&id=' . $cod_evento);
+            exit;
+        }
+        
+        try {
+            $stmt = $pdo->prepare("
+                UPDATE evento SET 
+                    nom_evento = ?, 
+                    fecha_inicio = ?, 
+                    fecha_final = ?, 
+                    descripcion = ?, 
+                    materia = ?, 
+                    ubicacion = ?, 
+                    duracion = ?, 
+                    aforo_max = ?, 
+                    hora = ?, 
+                    tipo_jornada = ? 
+                WHERE cod_evento = ?
+            ");
+            $stmt->execute([
+                $nombre, 
+                $fecha_inicio, 
+                $fecha_fin, 
+                $descripcion, 
+                $materia, 
+                $ubicacion, 
+                $duracion, 
+                $aforo_max, 
+                $hora, 
+                $tipo_jornada, 
+                $cod_evento
+            ]);
+            
+            $_SESSION['mensaje_exito'] = "✅ Evento '{$nombre}' actualizado exitosamente";
+            header('Location: index.php?accion=ver_evento_admin&id=' . $cod_evento);
+            exit;
+            
+        } catch (Exception $e) {
+            $_SESSION['error'] = 'Error al actualizar el evento: ' . $e->getMessage();
+            header('Location: index.php?accion=editar_evento_admin&id=' . $cod_evento);
+            exit;
+        }
         break;
     
     case 'eliminar_evento_admin':
@@ -1018,9 +2126,68 @@ switch ($accion) {
             exit;
         }
         
-        $id = $_GET['id'] ?? 0;
-        $stmt = $pdo->prepare("DELETE FROM evento WHERE cod_evento = ?");
-        $stmt->execute([$id]);
+        $cod_evento = $_GET['id'] ?? '';
+        
+        if (empty($cod_evento)) {
+            $_SESSION['error'] = 'ID de evento requerido';
+            header('Location: index.php?accion=crud_eventos');
+            exit;
+        }
+        
+        try {
+            // Obtener información del evento antes de eliminar
+            $stmt = $pdo->prepare("SELECT nom_evento FROM evento WHERE cod_evento = ?");
+            $stmt->execute([$cod_evento]);
+            $evento = $stmt->fetch(PDO::FETCH_ASSOC);
+            
+            if (!$evento) {
+                $_SESSION['error'] = 'Evento no encontrado';
+                header('Location: index.php?accion=crud_eventos');
+                exit;
+            }
+            
+            // Eliminar registros relacionados primero
+            try {
+                $stmt = $pdo->prepare("DELETE FROM registro_participante WHERE cod_evento = ?");
+                $stmt->execute([$cod_evento]);
+            } catch (Exception $e) {
+                // Tabla puede no existir, continuar
+            }
+            
+            try {
+                $stmt = $pdo->prepare("DELETE FROM evento_responsable WHERE cod_evento = ?");
+                $stmt->execute([$cod_evento]);
+            } catch (Exception $e) {
+                // Tabla puede no existir, continuar
+            }
+            
+            try {
+                $stmt = $pdo->prepare("DELETE FROM participante WHERE cod_evento = ?");
+                $stmt->execute([$cod_evento]);
+            } catch (Exception $e) {
+                // Tabla puede no existir, continuar
+            }
+            
+            try {
+                $stmt = $pdo->prepare("DELETE FROM asistencia_evento WHERE cod_evento = ?");
+                $stmt->execute([$cod_evento]);
+            } catch (Exception $e) {
+                // Tabla puede no existir, continuar
+            }
+            
+            // Eliminar el evento
+            $stmt = $pdo->prepare("DELETE FROM evento WHERE cod_evento = ?");
+            $stmt->execute([$cod_evento]);
+            
+            if ($stmt->rowCount() > 0) {
+                $_SESSION['mensaje_exito'] = "✅ Evento '{$evento['nom_evento']}' eliminado exitosamente";
+            } else {
+                $_SESSION['error'] = 'No se pudo eliminar el evento';
+            }
+            
+        } catch (Exception $e) {
+            $_SESSION['error'] = 'Error al eliminar el evento: ' . $e->getMessage();
+        }
         
         header('Location: index.php?accion=crud_eventos');
         exit;
@@ -1033,11 +2200,42 @@ switch ($accion) {
             exit;
         }
         
-        $nombre = $_POST['nombre'] ?? '';
+        $codigo = $_POST['codigo'] ?? '';
         $descripcion = $_POST['descripcion'] ?? '';
         
-        $stmt = $pdo->prepare("INSERT INTO materia (nom_materia, descripcion_materia) VALUES (?, ?)");
-        $stmt->execute([$nombre, $descripcion]);
+        // Validar que el código no esté vacío
+        if (empty($codigo)) {
+            $_SESSION['error'] = "El código de la materia es requerido";
+            header('Location: index.php?accion=crear_materia_admin');
+            exit;
+        }
+        
+        // Convertir a mayúsculas y validar longitud
+        $cod_categoria = strtoupper(trim($codigo));
+        if (strlen($cod_categoria) > 2) {
+            $_SESSION['error'] = "El código no puede tener más de 2 caracteres";
+            header('Location: index.php?accion=crear_materia_admin');
+            exit;
+        }
+        
+        // Verificar que el código no exista
+        $stmt_check = $pdo->prepare("SELECT COUNT(*) FROM materias WHERE cod_categoria = ?");
+        $stmt_check->execute([$cod_categoria]);
+        
+        if ($stmt_check->fetchColumn() > 0) {
+            $_SESSION['error'] = "El código '{$cod_categoria}' ya existe. Por favor, use un código diferente.";
+            header('Location: index.php?accion=crear_materia_admin');
+            exit;
+        }
+        
+        try {
+            $stmt = $pdo->prepare("INSERT INTO materias (cod_categoria, descripcion) VALUES (?, ?)");
+            $stmt->execute([$cod_categoria, $descripcion]);
+            
+            $_SESSION['mensaje_exito'] = "✅ Materia '{$descripcion}' creada exitosamente con código '{$cod_categoria}'";
+        } catch (Exception $e) {
+            $_SESSION['error'] = "Error al crear la materia: " . $e->getMessage();
+        }
         
         header('Location: index.php?accion=crud_materias');
         exit;
@@ -1050,11 +2248,26 @@ switch ($accion) {
         }
         
         $id = $_POST['id'] ?? 0;
-        $nombre = $_POST['nombre'] ?? '';
         $descripcion = $_POST['descripcion'] ?? '';
         
-        $stmt = $pdo->prepare("UPDATE materia SET nom_materia = ?, descripcion_materia = ? WHERE cod_materia = ?");
-        $stmt->execute([$nombre, $descripcion, $id]);
+        if (empty($descripcion)) {
+            $_SESSION['error'] = "La descripción de la materia es requerida";
+            header('Location: index.php?accion=editar_materia_admin&id=' . $id);
+            exit;
+        }
+        
+        try {
+            $stmt = $pdo->prepare("UPDATE materias SET descripcion = ? WHERE cod_categoria = ?");
+            $stmt->execute([$descripcion, $id]);
+            
+            if ($stmt->rowCount() > 0) {
+                $_SESSION['mensaje_exito'] = "✅ Materia actualizada exitosamente";
+            } else {
+                $_SESSION['error'] = "No se encontró la materia o no hubo cambios";
+            }
+        } catch (Exception $e) {
+            $_SESSION['error'] = "Error al actualizar la materia: " . $e->getMessage();
+        }
         
         header('Location: index.php?accion=crud_materias');
         exit;
@@ -1067,8 +2280,32 @@ switch ($accion) {
         }
         
         $id = $_GET['id'] ?? 0;
-        $stmt = $pdo->prepare("DELETE FROM materia WHERE cod_materia = ?");
-        $stmt->execute([$id]);
+        
+        try {
+            // Verificar si la materia está siendo usada por eventos
+            $stmt_check = $pdo->prepare("SELECT COUNT(*) FROM evento WHERE materia = ?");
+            $stmt_check->execute([$id]);
+            $eventos_count = $stmt_check->fetchColumn();
+            
+            if ($eventos_count > 0) {
+                $_SESSION['error'] = "No se puede eliminar la materia porque está siendo usada por {$eventos_count} evento(s). Primero elimine o cambie la materia de los eventos relacionados.";
+                header('Location: index.php?accion=crud_materias');
+                exit;
+            }
+            
+            // Si no hay eventos usando esta materia, proceder con la eliminación
+            $stmt = $pdo->prepare("DELETE FROM materias WHERE cod_categoria = ?");
+            $stmt->execute([$id]);
+            
+            if ($stmt->rowCount() > 0) {
+                $_SESSION['mensaje_exito'] = "✅ Materia eliminada exitosamente";
+            } else {
+                $_SESSION['error'] = "No se pudo eliminar la materia";
+            }
+            
+        } catch (Exception $e) {
+            $_SESSION['error'] = "Error al eliminar la materia: " . $e->getMessage();
+        }
         
         header('Location: index.php?accion=crud_materias');
         exit;
@@ -1081,11 +2318,42 @@ switch ($accion) {
             exit;
         }
         
-        $nombre = $_POST['nombre'] ?? '';
+        $codigo = $_POST['codigo'] ?? '';
         $descripcion = $_POST['descripcion'] ?? '';
         
-        $stmt = $pdo->prepare("INSERT INTO grado (nom_grado, descripcion_grado) VALUES (?, ?)");
-        $stmt->execute([$nombre, $descripcion]);
+        // Validar que el código no esté vacío
+        if (empty($codigo)) {
+            $_SESSION['error'] = "El código del grado es requerido";
+            header('Location: index.php?accion=crear_grado_admin');
+            exit;
+        }
+        
+        // Validar rango del código
+        $cod_grado = intval($codigo);
+        if ($cod_grado < 61 || $cod_grado > 115) {
+            $_SESSION['error'] = "El código del grado debe estar entre 61 y 115";
+            header('Location: index.php?accion=crear_grado_admin');
+            exit;
+        }
+        
+        // Verificar que el código no exista
+        $stmt_check = $pdo->prepare("SELECT COUNT(*) FROM grado WHERE cod_grado = ?");
+        $stmt_check->execute([$cod_grado]);
+        
+        if ($stmt_check->fetchColumn() > 0) {
+            $_SESSION['error'] = "El código '{$cod_grado}' ya existe. Por favor, use un código diferente.";
+            header('Location: index.php?accion=crear_grado_admin');
+            exit;
+        }
+        
+        try {
+            $stmt = $pdo->prepare("INSERT INTO grado (cod_grado, descripcion_grado) VALUES (?, ?)");
+            $stmt->execute([$cod_grado, $descripcion]);
+            
+            $_SESSION['mensaje_exito'] = "✅ Grado '{$descripcion}' creado exitosamente con código '{$cod_grado}'";
+        } catch (Exception $e) {
+            $_SESSION['error'] = "Error al crear el grado: " . $e->getMessage();
+        }
         
         header('Location: index.php?accion=crud_grados');
         exit;
@@ -1115,8 +2383,32 @@ switch ($accion) {
         }
         
         $id = $_GET['id'] ?? 0;
-        $stmt = $pdo->prepare("DELETE FROM grado WHERE cod_grado = ?");
-        $stmt->execute([$id]);
+        
+        try {
+            // Verificar si el grado está siendo usada por personas
+            $stmt_check = $pdo->prepare("SELECT COUNT(*) FROM persona WHERE cod_grado = ?");
+            $stmt_check->execute([$id]);
+            $personas_count = $stmt_check->fetchColumn();
+            
+            if ($personas_count > 0) {
+                $_SESSION['error'] = "No se puede eliminar el grado porque está siendo usado por {$personas_count} persona(s). Primero cambie el grado de las personas relacionadas.";
+                header('Location: index.php?accion=crud_grados');
+                exit;
+            }
+            
+            // Si no hay personas usando este grado, proceder con la eliminación
+            $stmt = $pdo->prepare("DELETE FROM grado WHERE cod_grado = ?");
+            $stmt->execute([$id]);
+            
+            if ($stmt->rowCount() > 0) {
+                $_SESSION['mensaje_exito'] = "✅ Grado eliminado exitosamente";
+            } else {
+                $_SESSION['error'] = "No se pudo eliminar el grado";
+            }
+            
+        } catch (Exception $e) {
+            $_SESSION['error'] = "Error al eliminar el grado: " . $e->getMessage();
+        }
         
         header('Location: index.php?accion=crud_grados');
         exit;
@@ -1129,11 +2421,42 @@ switch ($accion) {
             exit;
         }
         
-        $nombre = $_POST['nombre'] ?? '';
+        $codigo = $_POST['codigo'] ?? '';
         $descripcion = $_POST['descripcion'] ?? '';
         
-        $stmt = $pdo->prepare("INSERT INTO ciudad (nom_ciudad, descripcion_ciudad) VALUES (?, ?)");
-        $stmt->execute([$nombre, $descripcion]);
+        // Validar que el código no esté vacío
+        if (empty($codigo)) {
+            $_SESSION['error'] = "El código de la ciudad es requerido";
+            header('Location: index.php?accion=crear_ciudad_admin');
+            exit;
+        }
+        
+        // Convertir a mayúsculas y validar longitud
+        $cod_ciudad = strtoupper(trim($codigo));
+        if (strlen($cod_ciudad) > 2) {
+            $_SESSION['error'] = "El código no puede tener más de 2 caracteres";
+            header('Location: index.php?accion=crear_ciudad_admin');
+            exit;
+        }
+        
+        // Verificar que el código no exista
+        $stmt_check = $pdo->prepare("SELECT COUNT(*) FROM ciudad WHERE cod_ciudad = ?");
+        $stmt_check->execute([$cod_ciudad]);
+        
+        if ($stmt_check->fetchColumn() > 0) {
+            $_SESSION['error'] = "El código '{$cod_ciudad}' ya existe. Por favor, use un código diferente.";
+            header('Location: index.php?accion=crear_ciudad_admin');
+            exit;
+        }
+        
+        try {
+            $stmt = $pdo->prepare("INSERT INTO ciudad (cod_ciudad, descripcion) VALUES (?, ?)");
+            $stmt->execute([$cod_ciudad, $descripcion]);
+            
+            $_SESSION['mensaje_exito'] = "✅ Ciudad '{$descripcion}' creada exitosamente con código '{$cod_ciudad}'";
+        } catch (Exception $e) {
+            $_SESSION['error'] = "Error al crear la ciudad: " . $e->getMessage();
+        }
         
         header('Location: index.php?accion=crud_ciudades');
         exit;
@@ -1163,8 +2486,32 @@ switch ($accion) {
         }
         
         $id = $_GET['id'] ?? 0;
-        $stmt = $pdo->prepare("DELETE FROM ciudad WHERE cod_ciudad = ?");
-        $stmt->execute([$id]);
+        
+        try {
+            // Verificar si la ciudad está siendo usada por personas
+            $stmt_check = $pdo->prepare("SELECT COUNT(*) FROM persona WHERE ciudad = ?");
+            $stmt_check->execute([$id]);
+            $personas_count = $stmt_check->fetchColumn();
+            
+            if ($personas_count > 0) {
+                $_SESSION['error'] = "No se puede eliminar la ciudad porque está siendo usada por {$personas_count} persona(s). Primero cambie la ciudad de las personas relacionadas.";
+                header('Location: index.php?accion=crud_ciudades');
+                exit;
+            }
+            
+            // Si no hay personas usando esta ciudad, proceder con la eliminación
+            $stmt = $pdo->prepare("DELETE FROM ciudad WHERE cod_ciudad = ?");
+            $stmt->execute([$id]);
+            
+            if ($stmt->rowCount() > 0) {
+                $_SESSION['mensaje_exito'] = "✅ Ciudad eliminada exitosamente";
+            } else {
+                $_SESSION['error'] = "No se pudo eliminar la ciudad";
+            }
+            
+        } catch (Exception $e) {
+            $_SESSION['error'] = "Error al eliminar la ciudad: " . $e->getMessage();
+        }
         
         header('Location: index.php?accion=crud_ciudades');
         exit;
@@ -1575,7 +2922,8 @@ switch ($accion) {
         $qrSystem = new QRSystemController($pdo);
         
         $gradoId = $_POST['grado_id'] ?? '';
-        $resultado = $qrSystem->generarMasivo('grado', $gradoId);
+        $opcion = $_POST['opcion'] ?? 'todos';
+        $resultado = $qrSystem->generarMasivo('grado', $gradoId, $opcion);
         
         if ($resultado['success']) {
             $_SESSION['mensaje_exito'] = $resultado['message'];
@@ -1583,7 +2931,7 @@ switch ($accion) {
             $_SESSION['mensaje_error'] = $resultado['message'];
         }
         
-        header('Location: index.php?accion=qr_dashboard');
+        header('Location: index.php?accion=qr_generar_masivo');
         exit;
         break;
     
@@ -1597,7 +2945,8 @@ switch ($accion) {
         $qrSystem = new QRSystemController($pdo);
         
         $tipoPersona = $_POST['tipo_persona'] ?? '';
-        $resultado = $qrSystem->generarMasivo('tipo_persona', $tipoPersona);
+        $opcion = $_POST['opcion'] ?? 'todos';
+        $resultado = $qrSystem->generarMasivo('tipo_persona', $tipoPersona, $opcion);
         
         if ($resultado['success']) {
             $_SESSION['mensaje_exito'] = $resultado['message'];
@@ -1605,7 +2954,7 @@ switch ($accion) {
             $_SESSION['mensaje_error'] = $resultado['message'];
         }
         
-        header('Location: index.php?accion=qr_dashboard');
+        header('Location: index.php?accion=qr_generar_masivo');
         exit;
         break;
     
@@ -1626,7 +2975,7 @@ switch ($accion) {
             $_SESSION['mensaje_error'] = $resultado['message'];
         }
         
-        header('Location: index.php?accion=qr_dashboard');
+        header('Location: index.php?accion=qr_generar_masivo');
         exit;
         break;
     
@@ -1647,7 +2996,7 @@ switch ($accion) {
             $_SESSION['mensaje_error'] = $resultado['message'];
         }
         
-        header('Location: index.php?accion=qr_dashboard');
+        header('Location: index.php?accion=qr_generar_masivo');
         exit;
         break;
     
@@ -1660,8 +3009,8 @@ switch ($accion) {
         require_once '../src/controllers/QRSystemController.php';
         $qrSystem = new QRSystemController($pdo);
         
-        $tipo = $_POST['tipo'] ?? '';
-        $id = $_POST['id'] ?? '';
+        $tipo = $_POST['tipo'] ?? $_GET['tipo'] ?? '';
+        $id = $_POST['id'] ?? $_GET['id'] ?? '';
         $resultado = $qrSystem->gestionarQR('eliminar', $tipo, $id);
         
         if ($resultado['success']) {
@@ -1670,7 +3019,9 @@ switch ($accion) {
             $_SESSION['mensaje_error'] = $resultado['message'];
         }
         
-        header('Location: index.php?accion=qr_lista&tipo=' . $tipo);
+        // Redireccionar manteniendo el tipo original (plural)
+        $tipo_original = ($tipo === 'persona') ? 'personas' : 'eventos';
+        header('Location: index.php?accion=qr_lista&tipo=' . $tipo_original);
         exit;
         break;
     
@@ -1724,24 +3075,108 @@ switch ($accion) {
         require_once '../src/controllers/QRSystemController.php';
         $qrSystem = new QRSystemController($pdo);
         
-        $idUser = $_POST['id_user'] ?? '';
-        $idEvento = $_POST['id_evento'] ?? '';
+        $idUser = $_POST['id_user'] ?? $_GET['id_user'] ?? '';
+        $tipoPersona = $_POST['tipo_persona'] ?? $_GET['tipo_persona'] ?? '';
+        $grado = $_POST['grado'] ?? $_GET['grado'] ?? '';
         
         if ($idUser) {
-            $resultado = $qrSystem->gestionarQR('generar', 'persona', $idUser);
-        } elseif ($idEvento) {
-            $resultado = $qrSystem->gestionarQR('generar', 'evento', $idEvento);
+            // Verificar si ya existe un QR para esta persona
+            $stmt = $pdo->prepare("SELECT nom_user, codigo_qr FROM persona WHERE id_user = ?");
+            $stmt->execute([$idUser]);
+            $persona = $stmt->fetch();
+            
+            if ($persona) {
+                $nombre_persona = $persona['nom_user'];
+                $qr_existente = $persona['codigo_qr'];
+                
+                if ($qr_existente && $qr_existente !== '') {
+                    // Ya existe un QR - generar nuevo (sobrescribir)
+                    $resultado = $qrSystem->gestionarQR('generar', 'persona', $idUser);
+                    
+                    if ($resultado['success']) {
+                        $_SESSION['mensaje_exito'] = "✅ QR sobrescrito exitosamente para {$nombre_persona}";
+                    } else {
+                        $_SESSION['mensaje_error'] = "❌ Error al sobrescribir QR: " . $resultado['message'];
+                    }
+                } else {
+                    // No existe QR - generar nuevo
+                    $resultado = $qrSystem->gestionarQR('generar', 'persona', $idUser);
+                    
+                    if ($resultado['success']) {
+                        $_SESSION['mensaje_exito'] = "✅ QR generado exitosamente para {$nombre_persona}";
+                    } else {
+                        $_SESSION['mensaje_error'] = "❌ Error al generar QR: " . $resultado['message'];
+                    }
+                }
+            } else {
+                $_SESSION['mensaje_error'] = "❌ Persona no encontrada";
+            }
         } else {
-            $resultado = ['success' => false, 'message' => 'Debe seleccionar una persona o evento'];
+            $_SESSION['mensaje_error'] = "❌ Debe seleccionar una persona";
         }
         
-        if ($resultado['success']) {
-            $_SESSION['mensaje_exito'] = $resultado['message'];
+        // Redireccionar a la página de origen
+        $from = $_GET['from'] ?? '';
+        
+        if ($from === 'ver_persona') {
+            // Si se originó desde ver_persona_admin, mantener esa página
+            $redirect_url = 'index.php?accion=ver_persona_admin&id=' . $idUser;
+        } elseif ($from === 'crud_personas') {
+            // Si se originó desde crud_personas, mantener esa página
+            $redirect_url = 'index.php?accion=crud_personas';
         } else {
-            $_SESSION['mensaje_error'] = $resultado['message'];
+            // Por defecto, ir a crud_personas
+            $redirect_url = 'index.php?accion=crud_personas';
         }
         
-        header('Location: index.php?accion=qr_generar');
+        header('Location: ' . $redirect_url);
+        exit;
+        break;
+    
+    case 'sobrescribir_qr':
+        if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
+            header('Location: index.php?accion=login');
+            exit;
+        }
+        
+        $idUser = $_POST['id_user'] ?? '';
+        
+        if ($idUser) {
+            require_once '../src/controllers/QRSystemController.php';
+            $qrSystem = new QRSystemController($pdo);
+            
+            // Obtener nombre de la persona
+            $stmt = $pdo->prepare("SELECT nom_user FROM persona WHERE id_user = ?");
+            $stmt->execute([$idUser]);
+            $persona = $stmt->fetch();
+            
+            if ($persona) {
+                $nombre_persona = $persona['nom_user'];
+                
+                // Generar nuevo QR (sobrescribir)
+                $resultado = $qrSystem->gestionarQR('generar', 'persona', $idUser);
+                
+                if ($resultado['success']) {
+                    $_SESSION['mensaje_exito'] = "✅ QR sobrescrito exitosamente para {$nombre_persona}";
+                } else {
+                    $_SESSION['mensaje_error'] = "❌ Error al sobrescribir QR: " . $resultado['message'];
+                }
+            } else {
+                $_SESSION['mensaje_error'] = "❌ Persona no encontrada";
+            }
+        } else {
+            $_SESSION['mensaje_error'] = "❌ ID de persona no válido";
+        }
+        
+        // Mantener en la página de generación QR con parámetros
+        $redirect_url = 'index.php?accion=qr_generar';
+        if (isset($_POST['tipo_persona'])) {
+            $redirect_url .= '&tipo=' . $_POST['tipo_persona'];
+        }
+        if (isset($_POST['grado']) && $_POST['grado'] !== '') {
+            $redirect_url .= '&grado=' . $_POST['grado'];
+        }
+        header('Location: ' . $redirect_url);
         exit;
         break;
     
@@ -2148,8 +3583,30 @@ switch ($accion) {
             $respuesta = $_POST['respuesta'] ?? '';
             $respondido_por = $_SESSION['usuario_nombre'] ?? 'Administrador';
             
+            // Obtener información del mensaje original
+            $stmt = $pdo->prepare("SELECT nombre, email, asunto FROM mensajes_contacto WHERE id = ?");
+            $stmt->execute([$mensaje_id]);
+            $mensaje_original = $stmt->fetch(PDO::FETCH_ASSOC);
+            
+            if (!$mensaje_original) {
+                throw new Exception('Mensaje no encontrado');
+            }
+            
+            // Responder mensaje en base de datos
             $mensajeController->responderMensaje($mensaje_id, $respuesta, $respondido_por);
-            $_SESSION['success'] = 'Respuesta enviada exitosamente';
+            
+            // Enviar correo de respuesta al usuario
+            require_once '../src/controllers/EmailController.php';
+            $emailController = new EmailController();
+            $emailController->enviarRespuestaAdmin(
+                $mensaje_original['nombre'],
+                $mensaje_original['email'],
+                $mensaje_original['asunto'],
+                $respuesta,
+                $respondido_por
+            );
+            
+            $_SESSION['success'] = 'Respuesta enviada exitosamente. Se ha enviado un correo al usuario.';
         } catch (Exception $e) {
             $_SESSION['error'] = $e->getMessage();
         }
@@ -2176,6 +3633,64 @@ switch ($accion) {
         }
         
         header('Location: index.php?accion=crud_mensajes_contacto');
+        exit;
+        break;
+    
+    case 'contactanos':
+        include '../src/vistas/contactanos.php';
+        break;
+    
+    case 'enviar_contacto':
+        $nombre = $_POST['nombre'] ?? '';
+        $email = $_POST['email'] ?? '';
+        $telefono = $_POST['telefono'] ?? '';
+        $asunto = $_POST['asunto'] ?? '';
+        $mensaje = $_POST['mensaje'] ?? '';
+        $acepto = isset($_POST['acepto']) ? 1 : 0;
+        
+        // Validaciones
+        if (empty($nombre) || empty($email) || empty($asunto) || empty($mensaje)) {
+            $_SESSION['mensaje_error'] = 'Todos los campos obligatorios deben ser completados';
+            header('Location: index.php?accion=contactanos');
+            exit;
+        }
+        
+        if (!$acepto) {
+            $_SESSION['mensaje_error'] = 'Debe aceptar el uso de sus datos para continuar';
+            header('Location: index.php?accion=contactanos');
+            exit;
+        }
+        
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $_SESSION['mensaje_error'] = 'El correo electrónico no es válido';
+            header('Location: index.php?accion=contactanos');
+            exit;
+        }
+        
+        try {
+            // Insertar mensaje en la base de datos
+            $stmt = $pdo->prepare("
+                INSERT INTO mensajes_contacto (nombre, email, telefono, asunto, mensaje, fecha_envio, estado) 
+                VALUES (?, ?, ?, ?, ?, NOW(), 'pendiente')
+            ");
+            $stmt->execute([$nombre, $email, $telefono, $asunto, $mensaje]);
+            
+            // Enviar correos automáticos
+            require_once '../src/controllers/EmailController.php';
+            $emailController = new EmailController();
+            
+            // 1. Correo de confirmación al usuario
+            $emailController->enviarConfirmacionRecepcion($nombre, $email, $asunto);
+            
+            // 2. Notificación al administrador
+            $emailController->notificarNuevoMensaje($nombre, $email, $asunto, $mensaje);
+            
+            $_SESSION['mensaje_exito'] = '¡Mensaje enviado exitosamente! Hemos enviado un correo de confirmación a tu email. Te responderemos pronto.';
+        } catch (Exception $e) {
+            $_SESSION['mensaje_error'] = 'Error al enviar el mensaje: ' . $e->getMessage();
+        }
+        
+        header('Location: index.php?accion=contactanos');
         exit;
         break;
     

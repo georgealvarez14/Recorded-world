@@ -16,7 +16,7 @@ $where_conditions = ["1=1"];
 $params = [];
 
 if (!empty($buscar)) {
-    $where_conditions[] = "(e.nom_evento LIKE ? OR e.descripcion_evento LIKE ? OR e.ubicacion LIKE ?)";
+    $where_conditions[] = "(e.nom_evento LIKE ? OR e.descripcion LIKE ? OR e.ubicacion LIKE ?)";
     $params[] = "%$buscar%";
     $params[] = "%$buscar%";
     $params[] = "%$buscar%";
@@ -43,7 +43,7 @@ $sql = "
            (SELECT COUNT(*) FROM participante p WHERE p.cod_evento = e.cod_evento) as total_participantes,
            (SELECT COUNT(*) FROM registro_participante rp WHERE rp.cod_evento = e.cod_evento) as total_asistentes
     FROM evento e 
-    LEFT JOIN materias m ON e.materia = m.cod_categoria
+    LEFT JOIN materias m ON CONVERT(e.materia USING utf8) = CONVERT(m.cod_categoria USING utf8)
     WHERE " . implode(" AND ", $where_conditions) . "
     ORDER BY e.fecha_inicio DESC
     LIMIT 100
@@ -52,6 +52,32 @@ $sql = "
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $eventos = $stmt->fetchAll();
+
+// Verificar QR para cada evento
+foreach ($eventos as &$evento) {
+    $tiene_qr = false;
+    $ruta_qr_correcta = '';
+    
+    if (isset($evento['qr']) && !empty($evento['qr'])) {
+        $rutas_posibles = [
+            $evento['qr'],
+            '../' . $evento['qr'],
+            __DIR__ . '/../../' . $evento['qr'],
+            'uploads/qr/eventos/' . basename($evento['qr'])
+        ];
+        
+        foreach ($rutas_posibles as $ruta) {
+            if (file_exists($ruta)) {
+                $tiene_qr = true;
+                $ruta_qr_correcta = $ruta;
+                break;
+            }
+        }
+    }
+    
+    $evento['tiene_qr'] = $tiene_qr;
+    $evento['ruta_qr'] = $ruta_qr_correcta;
+}
 
 // Obtener materias para el filtro
 $stmt_materias = $pdo->query("SELECT * FROM materias ORDER BY descripcion");
@@ -211,6 +237,33 @@ $materias = $stmt_materias->fetchAll();
             background: rgba(243, 156, 18, 0.1);
             color: var(--warning-color);
         }
+
+        .event-card.sin-qr {
+            border-left: 4px solid #e74c3c;
+            background: rgba(231, 76, 60, 0.05);
+        }
+
+        .event-card.sin-qr .event-title {
+            color: #e74c3c;
+        }
+
+        .qr-status {
+            padding: 0.25rem 0.5rem;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            font-weight: 500;
+            margin-left: 0.5rem;
+        }
+
+        .qr-status.sin-qr {
+            background: rgba(231, 76, 60, 0.1);
+            color: #e74c3c;
+        }
+
+        .qr-status.con-qr {
+            background: rgba(39, 174, 96, 0.1);
+            color: #27ae60;
+        }
     </style>
 </head>
 <body>
@@ -246,12 +299,12 @@ $materias = $stmt_materias->fetchAll();
             <?php unset($_SESSION['mensaje_exito']); ?>
         <?php endif; ?>
 
-        <?php if (isset($_SESSION['mensaje_error'])): ?>
+        <?php if (isset($_SESSION['error'])): ?>
             <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                <i class="fas fa-exclamation-triangle me-2"></i><?php echo $_SESSION['mensaje_error']; ?>
+                <i class="fas fa-exclamation-triangle me-2"></i><?php echo $_SESSION['error']; ?>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
-            <?php unset($_SESSION['mensaje_error']); ?>
+            <?php unset($_SESSION['error']); ?>
         <?php endif; ?>
 
         <!-- Header de la página -->
@@ -397,12 +450,17 @@ $materias = $stmt_materias->fetchAll();
                         }
                         ?>
                         <div class="col-md-6 col-lg-4 mb-3">
-                            <div class="event-card">
+                            <div class="event-card <?php echo !$evento['tiene_qr'] ? 'sin-qr' : ''; ?>">
                                 <div class="d-flex justify-content-between align-items-start mb-2">
                                     <h6 class="event-title mb-0"><?php echo htmlspecialchars($evento['nom_evento']); ?></h6>
-                                    <span class="event-status status-<?php echo $status; ?>">
-                                        <?php echo $status_text; ?>
-                                    </span>
+                                    <div class="d-flex align-items-center">
+                                        <span class="event-status status-<?php echo $status; ?>">
+                                            <?php echo $status_text; ?>
+                                        </span>
+                                        <span class="qr-status <?php echo $evento['tiene_qr'] ? 'con-qr' : 'sin-qr'; ?>">
+                                            <?php echo $evento['tiene_qr'] ? 'QR ✓' : 'Sin QR'; ?>
+                                        </span>
+                                    </div>
                                 </div>
                                 
                                 <p class="event-meta mb-2">
@@ -451,11 +509,27 @@ $materias = $stmt_materias->fetchAll();
                                        class="btn btn-warning btn-sm" title="Editar">
                                         <i class="fas fa-edit"></i>
                                     </a>
-                                    <a href="index.php?accion=generar_qr_evento&id=<?php echo $evento['cod_evento']; ?>" 
-                                       class="btn btn-success btn-sm" title="Generar QR">
-                                        <i class="fas fa-qrcode"></i>
+                                    <a href="index.php?accion=evento_responsables&id=<?php echo $evento['cod_evento']; ?>" 
+                                       class="btn btn-secondary btn-sm" title="Responsables">
+                                        <i class="fas fa-users-cog"></i>
                                     </a>
-                                    <button type="button" class="btn btn-danger btn-sm" 
+                                    <a href="index.php?accion=registro_participantes&id=<?php echo $evento['cod_evento']; ?>" 
+                                       class="btn btn-info btn-sm" title="Participantes">
+                                        <i class="fas fa-users"></i>
+                                    </a>
+                                    <?php if ($evento['tiene_qr']): ?>
+                                        <a href="<?php echo $evento['ruta_qr']; ?>" 
+                                           class="btn btn-success btn-sm" title="Ver QR" target="_blank">
+                                            <i class="fas fa-qrcode"></i>
+                                        </a>
+                                    <?php else: ?>
+                                        <button type="button" class="btn btn-danger btn-sm" 
+                                                onclick="generarQREvento('<?php echo $evento['cod_evento']; ?>', '<?php echo htmlspecialchars($evento['nom_evento']); ?>')"
+                                                title="Generar QR">
+                                            <i class="fas fa-qrcode"></i>
+                                        </button>
+                                    <?php endif; ?>
+                                    <button type="button" class="btn btn-outline-danger btn-sm" 
                                             onclick="confirmarEliminar('<?php echo $evento['cod_evento']; ?>', '<?php echo htmlspecialchars($evento['nom_evento']); ?>')"
                                             title="Eliminar">
                                         <i class="fas fa-trash"></i>
@@ -480,7 +554,20 @@ $materias = $stmt_materias->fetchAll();
     <script>
         function confirmarEliminar(id, nombre) {
             if (confirm(`¿Estás seguro de eliminar el evento "${nombre}"?\n\nEsta acción no se puede deshacer.`)) {
-                window.location.href = `index.php?accion=eliminar_evento&id=${id}`;
+                window.location.href = `index.php?accion=eliminar_evento_admin&id=${id}`;
+            }
+        }
+
+        function generarQREvento(codEvento, nombreEvento) {
+            if (confirm(`¿Desea generar un código QR para el evento "${nombreEvento}"?`)) {
+                // Mostrar indicador de carga
+                const button = event.target.closest('button');
+                const originalHTML = button.innerHTML;
+                button.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+                button.disabled = true;
+                
+                // Redirigir a la generación de QR
+                window.location.href = `index.php?accion=generar_qr_evento&id=${codEvento}`;
             }
         }
     </script>

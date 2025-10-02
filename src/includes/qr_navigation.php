@@ -231,39 +231,10 @@ $currentAction = $_GET['accion'] ?? 'qr_dashboard';
                         </a></li>
                     </ul>
                 </li>
-                
-                <!-- Escáner -->
-                <li class="nav-item">
-                    <a class="nav-link <?php echo $currentAction === 'qr_escaner' ? 'active' : ''; ?>" 
-                       href="index.php?accion=qr_escaner">
-                        <i class="fas fa-camera me-1"></i>Escáner
-                    </a>
-                </li>
-                
-                <!-- Configuración -->
-                <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle <?php echo in_array($currentAction, ['qr_configuracion', 'qr_limpiar']) ? 'active' : ''; ?>" 
-                       href="#" id="configDropdown" role="button" data-bs-toggle="dropdown">
-                        <i class="fas fa-cog me-1"></i>Configuración
-                    </a>
-                    <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" href="index.php?accion=qr_configuracion">
-                            <i class="fas fa-sliders-h"></i>Configuración
-                        </a></li>
-                        <li><a class="dropdown-item" href="index.php?accion=qr_limpiar">
-                            <i class="fas fa-broom"></i>Limpiar QR
-                        </a></li>
-                    </ul>
-                </li>
             </ul>
             
             <!-- Navegación secundaria -->
             <ul class="navbar-nav">
-                <li class="nav-item">
-                    <a class="nav-link" href="index.php?accion=inicio">
-                        <i class="fas fa-home me-1"></i>Dashboard Principal
-                    </a>
-                </li>
                 <li class="nav-item">
                     <a class="nav-link" href="index.php?accion=crud_personas">
                         <i class="fas fa-users me-1"></i>Personas
@@ -284,11 +255,6 @@ $currentAction = $_GET['accion'] ?? 'qr_dashboard';
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item">
-                <a href="index.php?accion=inicio">
-                    <i class="fas fa-home me-1"></i>Inicio
-                </a>
-            </li>
-            <li class="breadcrumb-item">
                 <a href="index.php?accion=qr_dashboard">
                     <i class="fas fa-qrcode me-1"></i>Sistema QR
                 </a>
@@ -299,10 +265,7 @@ $currentAction = $_GET['accion'] ?? 'qr_dashboard';
                 'qr_generar' => 'Generar Individual',
                 'qr_generar_masivo' => 'Generar Masivo',
                 'qr_lista' => 'Lista de QR',
-                'qr_escaner' => 'Escáner',
-                'qr_estadisticas' => 'Estadísticas',
-                'qr_configuracion' => 'Configuración',
-                'qr_limpiar' => 'Limpiar QR'
+                'qr_estadisticas' => 'Estadísticas'
             ];
             
             if (isset($breadcrumbs[$currentAction])) {
@@ -313,29 +276,4 @@ $currentAction = $_GET['accion'] ?? 'qr_dashboard';
     </nav>
 </div>
 
-<!-- Mensajes del sistema -->
-<div class="alert-section">
-    <?php if (isset($_SESSION['mensaje_exito'])): ?>
-        <div class="alert alert-success alert-dismissible fade show" role="alert">
-            <i class="fas fa-check-circle"></i><?php echo $_SESSION['mensaje_exito']; ?>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-        <?php unset($_SESSION['mensaje_exito']); ?>
-    <?php endif; ?>
-
-    <?php if (isset($_SESSION['mensaje_error'])): ?>
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            <i class="fas fa-exclamation-triangle"></i><?php echo $_SESSION['mensaje_error']; ?>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-        <?php unset($_SESSION['mensaje_error']); ?>
-    <?php endif; ?>
-
-    <?php if (isset($_SESSION['mensaje_info'])): ?>
-        <div class="alert alert-info alert-dismissible fade show" role="alert">
-            <i class="fas fa-info-circle"></i><?php echo $_SESSION['mensaje_info']; ?>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-        <?php unset($_SESSION['mensaje_info']); ?>
-    <?php endif; ?>
-</div>
+<!-- Mensajes del sistema se manejan en cada vista individual -->

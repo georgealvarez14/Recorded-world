@@ -1,0 +1,24 @@
+# Redireccionar URLs de QR a la ubicación correcta
+RewriteEngine On
+
+# Si se accede directamente a uploads/qr/personas/archivo.png
+# Redirigir a Recorded-world/uploads/qr/personas/archivo.png
+RewriteCond %{REQUEST_URI} ^/uploads/qr/(personas|eventos)/(.*)$
+RewriteRule ^(.*)$ /Recorded-world/uploads/qr/%1/%2 [R=301,L]
+
+# Permitir acceso directo a archivos
+<Files "*.png">
+    Order Allow,Deny
+    Allow from all
+</Files>
+
+<Files "*.jpg">
+    Order Allow,Deny
+    Allow from all
+</Files>
+
+<Files "*.jpeg">
+    Order Allow,Deny
+    Allow from all
+</Files>
+

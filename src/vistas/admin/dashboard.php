@@ -337,6 +337,11 @@ try {
                                 <i class="fas fa-envelope"></i>Mensajes de Contacto
                             </a>
                         </div>
+                        <div class="col-md-6">
+                            <a href="index.php?accion=control_entrada" class="action-btn w-100" style="background: linear-gradient(45deg, var(--success-color), #2ecc71);">
+                                <i class="fas fa-door-open"></i>Entrada a la Institución
+                            </a>
+                        </div>
                     </div>
                 </div>
             </div>

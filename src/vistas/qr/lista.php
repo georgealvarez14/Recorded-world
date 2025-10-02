@@ -411,10 +411,10 @@ $listaQR = $qrSystem->obtenerListaQR($tipo, $filtro);
                         <div class="qr-content">
                             <div>
                                 <?php if ($tipo === 'personas'): ?>
-                                    <img src="uploads/qr/personas/<?php echo $qr['ruta_qr']; ?>" 
+                                    <img src="/Recorded-world/uploads/qr/personas/<?php echo $qr['ruta_qr']; ?>" 
                                          class="qr-image" alt="QR Code">
                                 <?php else: ?>
-                                    <img src="uploads/qr/eventos/<?php echo $qr['ruta_qr']; ?>" 
+                                    <img src="/Recorded-world/uploads/qr/eventos/<?php echo $qr['ruta_qr']; ?>" 
                                          class="qr-image" alt="QR Code">
                                 <?php endif; ?>
                             </div>
@@ -461,15 +461,15 @@ $listaQR = $qrSystem->obtenerListaQR($tipo, $filtro);
                             </div>
                             
                             <div class="qr-actions">
-                                <a href="uploads/qr/<?php echo $tipo; ?>/<?php echo $qr['ruta_qr']; ?>" 
+                                <a href="/Recorded-world/uploads/qr/<?php echo $tipo; ?>/<?php echo $qr['ruta_qr']; ?>" 
                                    target="_blank" class="btn-action btn-view">
                                     <i class="fas fa-eye"></i>Ver
                                 </a>
-                                <a href="uploads/qr/<?php echo $tipo; ?>/<?php echo $qr['ruta_qr']; ?>" 
+                                <a href="/Recorded-world/uploads/qr/<?php echo $tipo; ?>/<?php echo $qr['ruta_qr']; ?>" 
                                    download class="btn-action btn-download">
                                     <i class="fas fa-download"></i>Descargar
                                 </a>
-                                <button onclick="eliminarQR('<?php echo $tipo; ?>', '<?php echo $tipo === 'personas' ? $qr['id_user'] : $qr['id_evento']; ?>')" 
+                                <button onclick="eliminarQR('<?php echo $tipo === 'personas' ? 'persona' : 'evento'; ?>', '<?php echo $tipo === 'personas' ? $qr['id_user'] : $qr['id_evento']; ?>')" 
                                         class="btn-action btn-delete">
                                     <i class="fas fa-trash"></i>Eliminar
                                 </button>
@@ -494,32 +494,9 @@ $listaQR = $qrSystem->obtenerListaQR($tipo, $filtro);
     <script>
         function eliminarQR(tipo, id) {
             if (confirm('¿Estás seguro de eliminar este QR? Esta acción no se puede deshacer.')) {
-                // Crear formulario para eliminar
-                const form = document.createElement('form');
-                form.method = 'POST';
-                form.action = 'index.php';
-                
-                const accion = document.createElement('input');
-                accion.type = 'hidden';
-                accion.name = 'accion';
-                accion.value = 'qr_eliminar';
-                
-                const tipoInput = document.createElement('input');
-                tipoInput.type = 'hidden';
-                tipoInput.name = 'tipo';
-                tipoInput.value = tipo;
-                
-                const idInput = document.createElement('input');
-                idInput.type = 'hidden';
-                idInput.name = 'id';
-                idInput.value = id;
-                
-                form.appendChild(accion);
-                form.appendChild(tipoInput);
-                form.appendChild(idInput);
-                
-                document.body.appendChild(form);
-                form.submit();
+                // Redirección directa con parámetros GET
+                const url = 'index.php?accion=qr_eliminar&tipo=' + tipo + '&id=' + id;
+                window.location.href = url;
             }
         }
     </script>

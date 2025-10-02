@@ -19,8 +19,8 @@ $total_asistencias = $stmt->fetch()['total_asistencias'];
 $stmt = $pdo->prepare("
     SELECT ei.*, p.nom_user, p.tipo_persona, g.descripcion as nombre_grado
     FROM entrada_institucion ei
-    JOIN persona p ON ei.id_user = p.id_user
-    LEFT JOIN grado g ON p.cod_grado = g.cod_grado
+    JOIN persona p ON CONVERT(ei.id_user USING utf8) = CONVERT(p.id_user USING utf8)
+    LEFT JOIN grado g ON CONVERT(p.cod_grado USING utf8) = CONVERT(g.cod_grado USING utf8)
     WHERE ei.fecha_entrada = ?
     ORDER BY ei.fecha_registro DESC
     LIMIT 10
