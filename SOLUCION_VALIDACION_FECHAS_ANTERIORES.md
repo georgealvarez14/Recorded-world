@@ -180,3 +180,4 @@ alert('La fecha y hora de fin debe ser posterior a la fecha y hora de inicio.');
 
 **¡Solución implementada y documentada!**
 
+

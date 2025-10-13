@@ -221,3 +221,4 @@ document.getElementById('eventoForm').addEventListener('submit', function(e) {
 
 **¡Solución implementada y documentada!**
 
+

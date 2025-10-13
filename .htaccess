@@ -22,3 +22,4 @@ RewriteRule ^(.*)$ /Recorded-world/uploads/qr/%1/%2 [R=301,L]
     Allow from all
 </Files>
 
+

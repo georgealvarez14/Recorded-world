@@ -222,3 +222,4 @@ $eventos_por_mes = $stmt->fetchAll();
 
 **¡Solución implementada y documentada!**
 
+

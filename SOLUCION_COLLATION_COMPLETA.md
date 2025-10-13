@@ -174,3 +174,4 @@ SET FOREIGN_KEY_CHECKS = 1;
 
 **¡Solución completa implementada y documentada!**
 
+

@@ -124,3 +124,4 @@ http://localhost/Recorded-world/public/index.php?accion=qr_lista&tipo=eventos
 
 **¡El problema de redirección está completamente solucionado!**
 
+

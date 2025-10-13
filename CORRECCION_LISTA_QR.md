@@ -125,3 +125,4 @@ WHERE p.codigo_qr IS NOT NULL AND p.codigo_qr != ''
 
 **¡Problema completamente resuelto!**
 
+

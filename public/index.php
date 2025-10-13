@@ -451,27 +451,11 @@ switch ($accion) {
                 exit;
             }
             
-            // Si es estudiante, obtener información del acudiente
+            // Si es estudiante, la información del acudiente ya está en la tabla persona
             if ($persona['tipo_persona'] === 'EST') {
-                $stmt_acudiente = $pdo->prepare("
-                    SELECT nom_user, cc_user, correo_user, telef_user, telef_user_dos
-                    FROM persona 
-                    WHERE id_user = (
-                        SELECT id_acudiente 
-                        FROM estudiante_acudiente 
-                        WHERE id_estudiante = ?
-                    )
-                ");
-                $stmt_acudiente->execute([$persona_id]);
-                $acudiente = $stmt_acudiente->fetch();
-                
-                if ($acudiente) {
-                    $persona['nom_acudiente'] = $acudiente['nom_user'];
-                    $persona['cc_acudiente'] = $acudiente['cc_user'];
-                    $persona['correo_acudiente'] = $acudiente['correo_user'];
-                    $persona['telef_acudiente'] = $acudiente['telef_user'];
-                    $persona['telef_acudiente_dos'] = $acudiente['telef_user_dos'];
-                }
+                // La información del acudiente ya está en los campos de la tabla persona:
+                // nom_acudiente, cc_acudiente, telef_acudiente, telef_acudiente_dos, correo_acudiente
+                // No necesitamos hacer consulta adicional
             }
             
         } catch (Exception $e) {
@@ -3638,6 +3622,10 @@ switch ($accion) {
     
     case 'contactanos':
         include '../src/vistas/contactanos.php';
+        break;
+    
+    case 'sobre_nosotros':
+        include '../src/vistas/sobre_nosotros.php';
         break;
     
     case 'enviar_contacto':

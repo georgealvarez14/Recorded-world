@@ -5,10 +5,11 @@ if (!isset($_SESSION['usuario_id']) || $_SESSION['usuario_tipo'] !== 'ADM') {
     exit;
 }
 
-// Obtener parámetros de búsqueda
+// Obtener parámetros de búsqueda y ordenamiento
 $buscar = $_GET['buscar'] ?? '';
 $tipo = $_GET['tipo'] ?? '';
 $grado = $_GET['grado'] ?? '';
+$ordenar = $_GET['ordenar'] ?? 'recientes'; // Por defecto: más recientes primero
 
 // Construir consulta con filtros
 $where_conditions = ["1=1"];
@@ -30,14 +31,37 @@ if (!empty($grado)) {
     $params[] = $grado;
 }
 
+// Determinar ordenamiento
+$order_by = "p.nom_user"; // Por defecto alfabético
+switch ($ordenar) {
+    case 'recientes':
+        $order_by = "p.fecha_creacion DESC, p.id_user DESC";
+        break;
+    case 'antiguos':
+        $order_by = "p.fecha_creacion ASC, p.id_user ASC";
+        break;
+    case 'alfabetico':
+        $order_by = "p.nom_user ASC";
+        break;
+    case 'alfabetico_desc':
+        $order_by = "p.nom_user DESC";
+        break;
+    case 'tipo':
+        $order_by = "p.tipo_persona ASC, p.nom_user ASC";
+        break;
+    case 'grado':
+        $order_by = "p.cod_grado ASC, p.nom_user ASC";
+        break;
+}
+
 // Consulta principal
 $sql = "
     SELECT p.*, g.descripcion as nombre_grado, c.descripcion as nombre_ciudad
     FROM persona p 
-    LEFT JOIN grado g ON CONVERT(p.cod_grado USING utf8) = CONVERT(g.cod_grado USING utf8)
-    LEFT JOIN ciudad c ON CONVERT(p.ciudad USING utf8) = CONVERT(c.cod_ciudad USING utf8)
+    LEFT JOIN grado g ON p.cod_grado = g.cod_grado
+    LEFT JOIN ciudad c ON p.ciudad = c.cod_ciudad
     WHERE " . implode(" AND ", $where_conditions) . "
-    ORDER BY p.nom_user
+    ORDER BY $order_by
     LIMIT 100
 ";
 
@@ -171,6 +195,31 @@ try {
             padding: 1.5rem;
             margin-bottom: 2rem;
             box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .btn-group .btn {
+            border-radius: 6px;
+            transition: all 0.3s ease;
+        }
+
+        .btn-group .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+
+        .btn-group .btn.btn-primary {
+            background: linear-gradient(45deg, var(--primary-color), var(--secondary-color));
+            border: none;
+        }
+
+        .btn-group .btn.btn-outline-primary {
+            border-color: var(--primary-color);
+            color: var(--primary-color);
+        }
+
+        .btn-group .btn.btn-outline-primary:hover {
+            background: var(--primary-color);
+            color: white;
         }
 
         .stat-item {
@@ -348,7 +397,7 @@ try {
                             <option value="ACU" <?php echo $tipo === 'ACU' ? 'selected' : ''; ?>>Acudiente</option>
                         </select>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <label for="grado" class="form-label">Grado</label>
                         <select class="form-select" id="grado" name="grado">
                             <option value="">Todos los grados</option>
@@ -360,11 +409,34 @@ try {
                             <?php endforeach; ?>
                         </select>
                     </div>
+                    <div class="col-md-3">
+                        <label for="ordenar" class="form-label">Ordenar por</label>
+                        <select class="form-select" id="ordenar" name="ordenar">
+                            <option value="recientes" <?php echo $ordenar === 'recientes' ? 'selected' : ''; ?>>
+                                📅 Más recientes primero
+                            </option>
+                            <option value="antiguos" <?php echo $ordenar === 'antiguos' ? 'selected' : ''; ?>>
+                                📅 Más antiguos primero
+                            </option>
+                            <option value="alfabetico" <?php echo $ordenar === 'alfabetico' ? 'selected' : ''; ?>>
+                                🔤 A-Z (Alfabético)
+                            </option>
+                            <option value="alfabetico_desc" <?php echo $ordenar === 'alfabetico_desc' ? 'selected' : ''; ?>>
+                                🔤 Z-A (Alfabético inverso)
+                            </option>
+                            <option value="tipo" <?php echo $ordenar === 'tipo' ? 'selected' : ''; ?>>
+                                👥 Por tipo de persona
+                            </option>
+                            <option value="grado" <?php echo $ordenar === 'grado' ? 'selected' : ''; ?>>
+                                🎓 Por grado
+                            </option>
+                        </select>
+                    </div>
                     <div class="col-md-2">
                         <label class="form-label">&nbsp;</label>
                         <div class="d-grid">
                             <button type="submit" class="btn btn-primary">
-                                <i class="fas fa-search me-2"></i>Buscar
+                                <i class="fas fa-search me-2"></i>Filtrar
                             </button>
                         </div>
                     </div>
@@ -375,10 +447,45 @@ try {
         <!-- Tabla de Personas -->
         <div class="table-card">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h5 class="mb-0">
-                    <i class="fas fa-list me-2"></i>Lista de Personas
-                </h5>
-                <span class="badge bg-secondary"><?php echo count($personas); ?> registros</span>
+                <div>
+                    <h5 class="mb-0">
+                        <i class="fas fa-list me-2"></i>Lista de Personas
+                    </h5>
+                    <?php
+                    $ordenamiento_labels = [
+                        'recientes' => '📅 Más recientes primero',
+                        'antiguos' => '📅 Más antiguos primero',
+                        'alfabetico' => '🔤 A-Z (Alfabético)',
+                        'alfabetico_desc' => '🔤 Z-A (Alfabético inverso)',
+                        'tipo' => '👥 Por tipo de persona',
+                        'grado' => '🎓 Por grado'
+                    ];
+                    $ordenamiento_actual = $ordenamiento_labels[$ordenar] ?? 'Ordenamiento personalizado';
+                    ?>
+                    <small class="text-muted">
+                        <i class="fas fa-sort me-1"></i>Ordenado por: <?php echo $ordenamiento_actual; ?>
+                    </small>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <div class="btn-group" role="group">
+                        <a href="?accion=crud_personas&buscar=<?php echo urlencode($buscar); ?>&tipo=<?php echo urlencode($tipo); ?>&grado=<?php echo urlencode($grado); ?>&ordenar=recientes" 
+                           class="btn btn-sm <?php echo $ordenar === 'recientes' ? 'btn-primary' : 'btn-outline-primary'; ?>"
+                           title="Más recientes primero">
+                            <i class="fas fa-clock"></i>
+                        </a>
+                        <a href="?accion=crud_personas&buscar=<?php echo urlencode($buscar); ?>&tipo=<?php echo urlencode($tipo); ?>&grado=<?php echo urlencode($grado); ?>&ordenar=alfabetico" 
+                           class="btn btn-sm <?php echo $ordenar === 'alfabetico' ? 'btn-primary' : 'btn-outline-primary'; ?>"
+                           title="A-Z Alfabético">
+                            <i class="fas fa-sort-alpha-down"></i>
+                        </a>
+                        <a href="?accion=crud_personas&buscar=<?php echo urlencode($buscar); ?>&tipo=<?php echo urlencode($tipo); ?>&grado=<?php echo urlencode($grado); ?>&ordenar=tipo" 
+                           class="btn btn-sm <?php echo $ordenar === 'tipo' ? 'btn-primary' : 'btn-outline-primary'; ?>"
+                           title="Por tipo de persona">
+                            <i class="fas fa-users"></i>
+                        </a>
+                    </div>
+                    <span class="badge bg-secondary"><?php echo count($personas); ?> registros</span>
+                </div>
             </div>
 
             <div class="table-responsive">
@@ -392,6 +499,9 @@ try {
                             <th>Tipo</th>
                             <th>Grado</th>
                             <th>Teléfono</th>
+                            <?php if (in_array($ordenar, ['recientes', 'antiguos'])): ?>
+                                <th>Fecha Creación</th>
+                            <?php endif; ?>
                             <th>QR</th>
                             <th>Acciones</th>
                         </tr>
@@ -399,7 +509,7 @@ try {
                     <tbody>
                         <?php if (empty($personas)): ?>
                             <tr>
-                                <td colspan="9" class="text-center text-muted py-4">
+                                <td colspan="<?php echo in_array($ordenar, ['recientes', 'antiguos']) ? '10' : '9'; ?>" class="text-center text-muted py-4">
                                     <i class="fas fa-search fa-2x mb-3 d-block"></i>
                                     No se encontraron personas con los criterios de búsqueda
                                 </td>
@@ -471,6 +581,18 @@ try {
                                     </td>
                                     <td><?php echo $persona['nombre_grado'] ?? 'No asignado'; ?></td>
                                     <td><?php echo $persona['telef_user'] ?? 'No registrado'; ?></td>
+                                    <?php if (in_array($ordenar, ['recientes', 'antiguos'])): ?>
+                                        <td>
+                                            <?php if (isset($persona['fecha_creacion']) && $persona['fecha_creacion']): ?>
+                                                <small class="text-muted">
+                                                    <i class="fas fa-calendar-alt me-1"></i>
+                                                    <?php echo date('d/m/Y H:i', strtotime($persona['fecha_creacion'])); ?>
+                                                </small>
+                                            <?php else: ?>
+                                                <small class="text-muted">No disponible</small>
+                                            <?php endif; ?>
+                                        </td>
+                                    <?php endif; ?>
                                     <td>
                                         <?php if ($tiene_qr): ?>
                                             <div class="d-flex align-items-center">

@@ -273,3 +273,4 @@ qrModal.addEventListener('show.bs.modal', function (event) {
 
 **¡Solución implementada y documentada!**
 
+

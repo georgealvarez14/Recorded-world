@@ -171,3 +171,4 @@ foreach ($rutas_posibles as $ruta) {
 
 **¡Solución implementada y documentada!**
 
+

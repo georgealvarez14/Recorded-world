@@ -18,8 +18,8 @@
                 <a class="nav-link" href="#caracteristicas">
                     <i class="fas fa-star me-1"></i>Características
                 </a>
-                <a class="nav-link" href="#acerca">
-                    <i class="fas fa-info-circle me-1"></i>Acerca de
+                <a class="nav-link" href="index.php?accion=sobre_nosotros">
+                    <i class="fas fa-info-circle me-1"></i>Sobre Nosotros
                 </a>
                 <a class="nav-link" href="index.php?accion=contactanos">
                     <i class="fas fa-envelope me-1"></i>Contáctanos

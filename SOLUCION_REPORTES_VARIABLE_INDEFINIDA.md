@@ -155,3 +155,4 @@ $stmt = $pdo->query("SELECT COUNT(*) as total FROM evento WHERE qr IS NOT NULL A
 
 **¡Solución implementada y documentada!**
 
+

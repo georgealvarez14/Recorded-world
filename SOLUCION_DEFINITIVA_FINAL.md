@@ -142,3 +142,4 @@ $accion = $_GET['accion'] ?? $_POST['accion'] ?? 'inicio';
 
 **¡Problema resuelto definitivamente!**
 
+

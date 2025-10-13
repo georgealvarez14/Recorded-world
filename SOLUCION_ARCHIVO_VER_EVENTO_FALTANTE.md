@@ -472,3 +472,4 @@ function confirmarEliminar(codEvento, nombreEvento) {
 
 **¡Solución implementada y documentada!**
 
+

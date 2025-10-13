@@ -143,3 +143,4 @@ $_SESSION['qr_existente'] = $qr_existente;
 
 **¡Ya no te devuelve al dashboard y tienes control total sobre la generación de QR!**
 
+

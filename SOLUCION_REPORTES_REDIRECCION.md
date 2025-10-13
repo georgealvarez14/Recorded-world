@@ -155,3 +155,4 @@ case 'reportes':
 
 **¡Solución implementada y documentada!**
 
+

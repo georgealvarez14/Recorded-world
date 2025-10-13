@@ -254,3 +254,4 @@ function confirmarEliminar(id, nombre) {
 
 **¡Solución implementada y documentada!**
 
+

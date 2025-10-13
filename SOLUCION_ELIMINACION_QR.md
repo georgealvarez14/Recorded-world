@@ -129,3 +129,4 @@ http://localhost/Recorded-world/public/index.php?accion=qr_lista&tipo=personas
 
 **¡El problema de eliminación está completamente solucionado!**
 
+

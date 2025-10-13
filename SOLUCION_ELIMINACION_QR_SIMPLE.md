@@ -136,3 +136,4 @@ http://localhost/Recorded-world/public/index.php?accion=qr_lista&tipo=personas
 
 **¡El problema de redirección al dashboard está completamente solucionado con un código mucho más simple y funcional!**
 
+

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Identificar Fotos del Equipo</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .success { color: #28a745; }
+        .warning { color: #ffc107; }
+        .error { color: #dc3545; }
+        .info { color: #17a2b8; }
+        .code {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 5px;
+            font-family: monospace;
+            border-left: 4px solid #007bff;
+        }
+        .step {
+            background: #e9ecef;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 Identificar Fotos del Equipo</h1>
+        
+        <div class="step">
+            <h3>📋 Instrucciones para las Fotos del Equipo</h3>
+            <p>Para que la página "Sobre Nosotros" funcione correctamente, necesitas tener las fotos del equipo con estos nombres específicos:</p>
+            
+            <div class="code">
+                uploads/team_member_1.jpg<br>
+                uploads/team_member_2.jpg<br>
+                uploads/team_member_3.jpg
+            </div>
+        </div>
+        
+        <div class="step">
+            <h3>📁 Ubicación de los Archivos</h3>
+            <p><strong>Ruta completa:</strong></p>
+            <div class="code">
+                C:\xampp\htdocs\Recorded-world\uploads\
+            </div>
+        </div>
+        
+        <div class="step">
+            <h3>🖼️ Especificaciones de las Fotos</h3>
+            <ul>
+                <li><strong>Formato:</strong> JPG, PNG o WebP</li>
+                <li><strong>Tamaño recomendado:</strong> 300x300 píxeles o más</li>
+                <li><strong>Forma:</strong> Cuadrada (para que se vean bien circulares)</li>
+                <li><strong>Calidad:</strong> Buena resolución para web</li>
+            </ul>
+        </div>
+        
+        <div class="step">
+            <h3>🔄 Cómo Renombrar las Fotos</h3>
+            <p>Si ya tienes las fotos pero con otros nombres:</p>
+            <ol>
+                <li>Ve a la carpeta: <code>C:\xampp\htdocs\Recorded-world\uploads\</code></li>
+                <li>Encuentra las 3 fotos del equipo</li>
+                <li>Renómbralas a:
+                    <ul>
+                        <li><code>team_member_1.jpg</code> (Primer miembro)</li>
+                        <li><code>team_member_2.jpg</code> (Segundo miembro)</li>
+                        <li><code>team_member_3.jpg</code> (Tercer miembro)</li>
+                    </ul>
+                </li>
+            </ol>
+        </div>
+        
+        <div class="step">
+            <h3>✅ Verificar que Funciona</h3>
+            <p>Una vez que tengas los archivos con los nombres correctos:</p>
+            <ol>
+                <li>Ve a: <a href="index.php?accion=sobre_nosotros" target="_blank">Sobre Nosotros</a></li>
+                <li>Verifica que las fotos del equipo se muestren correctamente</li>
+                <li>Las imágenes deben aparecer como círculos con bordes de colores</li>
+            </ol>
+        </div>
+        
+        <div class="step">
+            <h3>🎯 Estructura Final Esperada</h3>
+            <div class="code">
+                uploads/<br>
+                ├── team_member_1.jpg ← Foto del primer miembro<br>
+                ├── team_member_2.jpg ← Foto del segundo miembro<br>
+                ├── team_member_3.jpg ← Foto del tercer miembro<br>
+                └── [otras carpetas y archivos...]
+            </div>
+        </div>
+        
+        <div class="step">
+            <h3>🚀 Probar la Página</h3>
+            <p>Una vez que tengas las fotos con los nombres correctos, puedes probar la página:</p>
+            <a href="index.php?accion=sobre_nosotros" class="btn" style="background: #007bff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">Ver Página "Sobre Nosotros"</a>
+        </div>
+    </div>
+</body>
+</html>

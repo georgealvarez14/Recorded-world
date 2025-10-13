@@ -478,3 +478,4 @@ case 'actualizar_evento_admin':
 
 **¡Solución implementada y documentada!**
 
+

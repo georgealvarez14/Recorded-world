@@ -134,3 +134,4 @@ http://localhost/Recorded-world/public/index.php?accion=qr_generar
 
 **¡El bug está completamente solucionado y ambos sistemas (individual y masivo) funcionan perfectamente!**
 
+

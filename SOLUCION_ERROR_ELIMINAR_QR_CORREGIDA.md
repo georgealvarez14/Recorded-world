@@ -185,3 +185,4 @@ if ($persona && $persona['codigo_qr']) {
 
 **¡Solución implementada y documentada!**
 
+

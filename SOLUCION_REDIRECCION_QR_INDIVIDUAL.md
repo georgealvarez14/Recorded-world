@@ -152,3 +152,4 @@ http://localhost/Recorded-world/public/index.php?accion=qr_generar
 
 **¡El problema de redirección está completamente solucionado con mejoras adicionales!**
 
+

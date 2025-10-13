@@ -229,3 +229,4 @@ $row_class = $tiene_qr ? 'table-success' : 'table-warning';
 
 **¡Solución implementada y documentada!**
 
+

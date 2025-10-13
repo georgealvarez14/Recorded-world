@@ -108,3 +108,4 @@ http://localhost/Recorded-world/public/index.php?accion=qr_generar
 
 **¡Ya no te devuelve al dashboard y funciona de manera automática!**
 
+

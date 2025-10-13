@@ -205,3 +205,4 @@ if ($fecha_fin && $fecha_fin <= $fecha_inicio) {
 
 **¡Solución implementada y documentada!**
 
+

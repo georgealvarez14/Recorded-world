@@ -16,23 +16,42 @@ if (empty($id_persona)) {
 
 // Obtener datos de la persona
 try {
-    $sql = "
-        SELECT p.*, g.descripcion as nombre_grado, c.descripcion as nombre_ciudad
-        FROM persona p 
-        LEFT JOIN grado g ON CONVERT(p.cod_grado USING utf8) = CONVERT(g.cod_grado USING utf8)
-        LEFT JOIN ciudad c ON CONVERT(p.ciudad USING utf8) = CONVERT(c.cod_ciudad USING utf8)
-        WHERE p.id_user = ?
-    ";
-    
-    $stmt = $pdo->prepare($sql);
-    $stmt->execute([$id_persona]);
-    $persona = $stmt->fetch();
+    // Primero obtener la persona básica
+    $stmt_basic = $pdo->prepare("SELECT * FROM persona WHERE id_user = ?");
+    $stmt_basic->execute([$id_persona]);
+    $persona = $stmt_basic->fetch();
     
     if (!$persona) {
         $_SESSION['mensaje_error'] = 'Persona no encontrada';
         header('Location: index.php?accion=crud_personas');
         exit;
     }
+    
+    // Luego obtener datos adicionales de grado y ciudad si existen
+    $nombre_grado = 'Sin grado';
+    $nombre_ciudad = 'Sin ciudad';
+    
+    if (!empty($persona['cod_grado'])) {
+        $stmt_grado = $pdo->prepare("SELECT descripcion FROM grado WHERE cod_grado = ?");
+        $stmt_grado->execute([$persona['cod_grado']]);
+        $grado = $stmt_grado->fetch();
+        if ($grado) {
+            $nombre_grado = $grado['descripcion'];
+        }
+    }
+    
+    if (!empty($persona['ciudad'])) {
+        $stmt_ciudad = $pdo->prepare("SELECT descripcion FROM ciudad WHERE cod_ciudad = ?");
+        $stmt_ciudad->execute([$persona['ciudad']]);
+        $ciudad = $stmt_ciudad->fetch();
+        if ($ciudad) {
+            $nombre_ciudad = $ciudad['descripcion'];
+        }
+    }
+    
+    // Agregar los datos adicionales al array de persona
+    $persona['nombre_grado'] = $nombre_grado;
+    $persona['nombre_ciudad'] = $nombre_ciudad;
     
     // Verificar si tiene QR y obtener la ruta correcta
     $tiene_qr = false;

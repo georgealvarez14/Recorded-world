@@ -196,3 +196,4 @@ $stmt = $pdo->prepare("INSERT INTO evento (cod_evento, nom_evento, fecha_inicio,
 
 **¡Solución implementada y documentada!**
 
+

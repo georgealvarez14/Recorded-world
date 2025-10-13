@@ -128,3 +128,4 @@ http://localhost/Recorded-world/public/index.php?accion=qr_lista&tipo=personas
 
 **¡El problema de eliminación desde la lista está completamente solucionado!**
 
+

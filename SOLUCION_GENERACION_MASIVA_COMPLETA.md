@@ -166,3 +166,4 @@ http://localhost/Recorded-world/public/index.php?accion=qr_generar
 
 **¡El sistema de generación masiva está completamente funcional y el sistema individual sigue funcionando perfectamente!**
 
+

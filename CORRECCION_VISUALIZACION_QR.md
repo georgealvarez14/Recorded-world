@@ -153,3 +153,4 @@ REPLACE(p.codigo_qr, 'uploads/qr/personas/', '') as ruta_qr
 
 **¡Problema de visualización completamente resuelto!**
 
+

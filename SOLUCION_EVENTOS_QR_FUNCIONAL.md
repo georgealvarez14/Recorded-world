@@ -330,3 +330,4 @@ function generarQREvento(codEvento, nombreEvento) {
 
 **¡Solución implementada y documentada!**
 
+

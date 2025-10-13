@@ -114,3 +114,4 @@ http://localhost/Recorded-world/uploads/qr/personas/
 
 **¡El problema de "Not Found" está solucionado!**
 
+

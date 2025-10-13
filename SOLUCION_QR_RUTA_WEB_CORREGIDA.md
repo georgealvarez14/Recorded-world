@@ -187,3 +187,4 @@ $ruta_web_qr = '/Recorded-world/uploads/qr/personas/...'; // Ruta web
 
 **¡Solución implementada y documentada!**
 
+

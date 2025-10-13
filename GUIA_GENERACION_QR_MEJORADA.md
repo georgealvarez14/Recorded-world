@@ -121,3 +121,4 @@ He mejorado completamente el sistema de generación QR individual para que sea m
 
 **¡Ya no te devuelve al dashboard sin saber qué pasó!**
 
+

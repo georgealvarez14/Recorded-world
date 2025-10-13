@@ -101,3 +101,4 @@ uploads/qr/personas/
 
 **¡Ahora puedes generar QR individuales de forma rápida y sencilla!**
 
+

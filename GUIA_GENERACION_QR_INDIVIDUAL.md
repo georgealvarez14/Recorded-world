@@ -132,3 +132,4 @@ Cada generación individual produce:
 
 **¡Puedes usar la generación individual sin problemas!**
 
+
